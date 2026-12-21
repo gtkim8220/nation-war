@@ -44,7 +44,7 @@ const Battle = (() => {
       box: new THREE.BoxGeometry(1, 1, 1), sph: new THREE.SphereGeometry(1, 14, 10), sphLo: new THREE.SphereGeometry(1, 8, 6),
       cyl: new THREE.CylinderGeometry(1, 1, 1, 14), cylLo: new THREE.CylinderGeometry(1, 1, 1, 7), cone: new THREE.ConeGeometry(1, 1, 12),
       ring: new THREE.RingGeometry(0.85, 1, 48), circle: new THREE.CircleGeometry(1, 20), fus: new THREE.CylinderGeometry(0.42, 0.62, 1, 14),
-      hemi: new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), dode: new THREE.DodecahedronGeometry(1, 0),
+      hemi: new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), dode: new THREE.DodecahedronGeometry(1, 0), taper: new THREE.CylinderGeometry(0.82, 1, 1, 12),
     };
     M = {
       dark: L(0x2b2f33), skin: L(0xe0b58a), gun: L(0x2a2d31), wood: L(0x7a4f2c), olive: L(0x55603a), boot: L(0x2a2420), metal: L(0x5b6168), track: L(0x232528),
@@ -141,40 +141,155 @@ const Battle = (() => {
     return g;
   }
 
-  // ───────────── 병사 모형 ─────────────
+  // ───────────── 병사 모형 (자세한 모양을 한 덩어리로 구워서 가볍게) ─────────────
+  const PAL = {};
+  const C = (c, k) => { const key = c + "|" + (k || 1); return PAL[key] || (PAL[key] = { color: GFX.lin(c).multiplyScalar(k || 1) }); };
+  function bake(build) {
+    const root = new THREE.Group(); build(root); root.updateMatrixWorld(true);
+    const pos = [], nor = [], col = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      const p = g.attributes.position.array, n = g.attributes.normal.array, c = o.material.color;
+      for (let i = 0; i < p.length; i += 3) { pos.push(p[i], p[i + 1], p[i + 2]); nor.push(n[i], n[i + 1], n[i + 2]); col.push(c.r, c.g, c.b); }
+      g.dispose();
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    return geo;
+  }
+  const GUNGEO = {};
+  function gunGeo(gid, eq) {
+    const key = gid + "|" + JSON.stringify(eq || {});
+    if (!GUNGEO[key]) { let mz = 0; GUNGEO[key] = bake((r) => { const g = gunModel(gid, eq); mz = g.userData.muzzleZ; r.add(g); }); GUNGEO[key].userData.muzzleZ = mz; }
+    return GUNGEO[key];
+  }
+  // 한 편(팀)의 몸 부분 모양들
+  function bodyParts(team, kind) {
+    const key = team + kind;
+    if (B.parts3[key]) return B.parts3[key];
+    const tc = B.cfg[team ? "enemy" : "me"].color;
+    const hero = kind === "hero", boss = kind === "boss";
+    const uni = C(tc, 0.8), pants = C(tc, 0.62), vest = boss ? C(0x26292d) : C(tc, 0.45), gear = C(0x3b3f2c), dark = C(0x1f2124), boot = C(0x2b2018), skin = C(0xe2b48a), skin2 = C(0xc99a70);
+    const helm = hero ? M.gold : boss ? C(0x1d1f22) : C(tc, 0.5), gold = M.gold, eye = C(0x1a1410), lens = C(0x203a4a);
+    const TAP = GEO.taper;
+    const P = {};
+    P.thighL = bake((g) => {
+      mk(TAP, pants, 0, -0.24, 0, 0.122, 0.5, 0.13, g, Math.PI);
+      box(pants, 0.05, 0.16, 0.13, -0.12, -0.2, 0.01, g);
+      mk(GEO.sph, dark, 0, -0.47, 0.085, 0.085, 0.08, 0.05, g);
+    });
+    P.thighR = bake((g) => {
+      mk(TAP, pants, 0, -0.24, 0, 0.122, 0.5, 0.13, g, Math.PI);
+      box(pants, 0.05, 0.16, 0.13, 0.12, -0.2, 0.01, g);
+      mk(GEO.sph, dark, 0, -0.47, 0.085, 0.085, 0.08, 0.05, g);
+      if (!hero) { box(dark, 0.06, 0.2, 0.1, 0.13, -0.08, 0, g); box(dark, 0.05, 0.12, 0.06, 0.14, 0.0, 0, g); }
+    });
+    P.shin = bake((g) => {
+      mk(TAP, pants, 0, -0.2, 0, 0.1, 0.4, 0.105, g);
+      cyl(boot, 0.098, 0.13, 0, -0.38, 0, g);
+      box(boot, 0.19, 0.15, 0.3, 0, -0.47, 0.05, g);
+      mk(GEO.sph, boot, 0, -0.45, 0.17, 0.095, 0.08, 0.07, g);
+      box(dark, 0.2, 0.04, 0.33, 0, -0.545, 0.06, g);
+      box(dark, 0.19, 0.012, 0.02, 0, -0.33, 0.085, g);
+    });
+    P.torso = bake((g) => {
+      box(pants, 0.48, 0.18, 0.3, 0, 0.02, 0, g);
+      box(dark, 0.5, 0.06, 0.32, 0, 0.11, 0, g);
+      box(hero ? gold : C(0x8a7a50), 0.07, 0.05, 0.02, 0, 0.11, 0.165, g);
+      mk(GEO.cyl, uni, 0, 0.25, 0, 0.22, 0.24, 0.15, g);
+      mk(TAP, uni, 0, 0.52, 0, 0.29, 0.42, 0.18, g);
+      mk(GEO.sph, uni, 0.29, 0.66, 0, 0.11, 0.1, 0.11, g); mk(GEO.sph, uni, -0.29, 0.66, 0, 0.11, 0.1, 0.11, g);
+      box(vest, 0.5, 0.42, 0.33, 0, 0.5, 0, g);
+      box(vest, 0.12, 0.06, 0.3, 0.18, 0.72, 0, g); box(vest, 0.12, 0.06, 0.3, -0.18, 0.72, 0, g);
+      for (const x of [-0.15, 0, 0.15]) { box(gear, 0.12, 0.14, 0.07, x, 0.39, 0.19, g); box(dark, 0.12, 0.02, 0.075, x, 0.45, 0.19, g); }
+      box(gear, 0.34, 0.08, 0.05, 0, 0.6, 0.18, g);
+      box(gear, 0.08, 0.12, 0.06, 0.2, 0.25, 0.14, g); box(gear, 0.08, 0.12, 0.06, -0.2, 0.25, 0.14, g);
+      cyl(uni, 0.13, 0.06, 0, 0.75, 0, g);
+      cyl(skin, 0.065, 0.12, 0, 0.8, 0, g);
+      if (hero) {
+        box(gold, 0.52, 0.04, 0.35, 0, 0.71, 0, g); box(gold, 0.04, 0.42, 0.34, 0.25, 0.5, 0, g); box(gold, 0.04, 0.42, 0.34, -0.25, 0.5, 0, g);
+        mk(GEO.sph, gold, 0.31, 0.68, 0, 0.13, 0.08, 0.13, g); mk(GEO.sph, gold, -0.31, 0.68, 0, 0.13, 0.08, 0.13, g);
+        mk(GEO.sph, gold, 0, 0.55, 0.17, 0.08, 0.08, 0.03, g);
+        box(vest, 0.36, 0.4, 0.14, 0, 0.5, -0.23, g); box(gold, 0.38, 0.03, 0.15, 0, 0.71, -0.23, g); box(gold, 0.38, 0.03, 0.15, 0, 0.29, -0.23, g);
+        mk(GEO.cyl, gold, 0, 0.52, -0.305, 0.09, 0.02, 0.09, g, HALF); mk(GEO.cone, C(tc, 1.1), 0, 0.53, -0.32, 0.05, 0.02, 0.06, g, HALF);
+        box(gear, 0.1, 0.16, 0.08, 0.15, 0.36, -0.32, g); box(gear, 0.1, 0.16, 0.08, -0.15, 0.36, -0.32, g);
+        cyl(dark, 0.007, 0.45, -0.15, 0.92, -0.26, g);
+      } else {
+        box(boss ? dark : gear, 0.38, 0.44, 0.18, 0, 0.5, -0.25, g);
+        box(gear, 0.3, 0.14, 0.05, 0, 0.4, -0.35, g);
+        cyl(C(0x5a5a3a), 0.07, 0.42, 0, 0.77, -0.25, g, 0, 0, HALF);
+        box(dark, 0.1, 0.18, 0.08, 0.14, 0.64, -0.37, g); cyl(dark, 0.007, 0.5, 0.17, 0.96, -0.38, g);
+        if (boss) { mk(GEO.sph, dark, 0.33, 0.69, 0, 0.14, 0.09, 0.14, g); mk(GEO.sph, dark, -0.33, 0.69, 0, 0.14, 0.09, 0.14, g); box(C(0xaa2222), 0.5, 0.03, 0.335, 0, 0.62, 0, g); }
+      }
+    });
+    P.head = bake((g) => {
+      mk(GEO.sph, skin, 0, 0.11, 0, 0.13, 0.145, 0.137, g);
+      box(skin, 0.15, 0.08, 0.13, 0, 0.03, 0.025, g);
+      box(skin2, 0.03, 0.05, 0.04, 0, 0.1, 0.14, g);
+      mk(GEO.sph, eye, 0.048, 0.135, 0.118, 0.018, 0.018, 0.012, g); mk(GEO.sph, eye, -0.048, 0.135, 0.118, 0.018, 0.018, 0.012, g);
+      box(eye, 0.05, 0.012, 0.02, 0.048, 0.165, 0.122, g); box(eye, 0.05, 0.012, 0.02, -0.048, 0.165, 0.122, g);
+      box(skin2, 0.06, 0.012, 0.02, 0, 0.05, 0.135, g);
+      mk(GEO.sph, skin2, 0.133, 0.11, 0, 0.02, 0.035, 0.028, g); mk(GEO.sph, skin2, -0.133, 0.11, 0, 0.02, 0.035, 0.028, g);
+      mk(GEO.hemi, helm, 0, 0.15, -0.005, 0.168, 0.16, 0.182, g);
+      mk(GEO.cyl, helm, 0, 0.15, -0.005, 0.172, 0.025, 0.186, g);
+      box(dark, 0.012, 0.13, 0.02, 0.135, 0.07, 0.03, g); box(dark, 0.012, 0.13, 0.02, -0.135, 0.07, 0.03, g);
+      if (hero) {
+        mk(GEO.cone, C(0xd02020), 0, 0.38, -0.02, 0.03, 0.12, 0.09, g); box(C(0xd02020), 0.03, 0.06, 0.24, 0, 0.32, -0.02, g);
+        box(lens, 0.22, 0.05, 0.03, 0, 0.17, 0.16, g);
+      } else if (boss) {
+        box(C(0xff2a2a), 0.2, 0.035, 0.03, 0, 0.16, 0.165, g); mk(GEO.cone, C(0xaa1111), 0, 0.37, -0.02, 0.04, 0.12, 0.04, g);
+      } else {
+        box(dark, 0.24, 0.03, 0.02, 0, 0.24, 0.16, g, -0.3);
+        box(lens, 0.06, 0.04, 0.035, 0.045, 0.24, 0.165, g, -0.3); box(lens, 0.06, 0.04, 0.035, -0.045, 0.24, 0.165, g, -0.3);
+        box(dark, 0.05, 0.04, 0.04, 0, 0.27, 0.15, g);
+      }
+    });
+    P.upper = bake((g) => {
+      mk(TAP, uni, 0, -0.15, 0, 0.088, 0.32, 0.092, g, Math.PI);
+      box(vest, 0.1, 0.07, 0.12, 0, -0.06, 0, g);
+      if (hero) box(gold, 0.11, 0.03, 0.12, 0, -0.03, 0, g);
+    });
+    P.fore = bake((g) => {
+      mk(TAP, uni, 0, -0.12, 0, 0.075, 0.24, 0.078, g, Math.PI);
+      mk(GEO.sph, dark, 0, 0, 0, 0.07, 0.06, 0.07, g);
+      box(hero ? gold : dark, 0.085, 0.11, 0.1, 0, -0.29, 0.01, g);
+    });
+    P.cape = null;
+    for (const k in P) if (P[k]) B.extra.push(P[k]);
+    return (B.parts3[key] = P);
+  }
   function soldierModel(team, gunId, kind, eq) {
-    const g = new THREE.Group(), tm = B.TM[team], td = B.TD[team];
-    const body = new THREE.Group(); body.scale.setScalar(0.86); g.add(body);
-    const hips = new THREE.Group(); hips.position.y = 0.95; body.add(hips);
-    const legL = new THREE.Group(); legL.position.set(-0.17, 0, 0); hips.add(legL);
-    const legR = new THREE.Group(); legR.position.set(0.17, 0, 0); hips.add(legR);
-    box(td, 0.25, 0.82, 0.28, 0, -0.42, 0, legL); box(M.boot, 0.27, 0.16, 0.38, 0, -0.86, 0.05, legL);
-    box(td, 0.25, 0.82, 0.28, 0, -0.42, 0, legR); box(M.boot, 0.27, 0.16, 0.38, 0, -0.86, 0.05, legR);
-    const torso = new THREE.Group(); hips.add(torso);
-    shadow(box(tm, 0.62, 0.72, 0.38, 0, 0.42, 0, torso));
-    box(td, 0.66, 0.36, 0.41, 0, 0.56, 0, torso);
-    box(M.dark, 0.64, 0.08, 0.4, 0, 0.07, 0, torso);
-    box(td, 0.46, 0.5, 0.2, 0, 0.48, -0.28, torso);
-    const head = new THREE.Group(); head.position.y = 0.98; torso.add(head);
-    sph(M.skin, 0.17, 0, 0, 0, head);
-    const helm = mk(GEO.hemi, td, 0, 0.02, 0, 0.21, 0.18, 0.22, head);
-    box(td, 0.42, 0.03, 0.44, 0, 0.02, 0, head);
-    const armL = new THREE.Group(); armL.position.set(-0.38, 0.72, 0); torso.add(armL);
-    const armR = new THREE.Group(); armR.position.set(0.38, 0.72, 0); torso.add(armR);
-    box(tm, 0.17, 0.62, 0.19, 0, -0.29, 0, armL); sph(M.skin, 0.075, 0, -0.62, 0, armL);
-    box(tm, 0.17, 0.62, 0.19, 0, -0.29, 0, armR); sph(M.skin, 0.075, 0, -0.62, 0, armR);
-    armR.rotation.set(-1.35, 0, 0.05); armL.rotation.set(-1.45, 0, 0.55);
-    const gun = gunModel(gunId, eq); gun.position.set(0.08, 0.6, 0.38); torso.add(gun);
-    if (GUN[gunId].cat === "ln") { gun.position.set(0.15, 0.9, 0.05); armL.rotation.set(-1.6, 0, 0.3); }
-    if (kind === "hero") {
-      box(M.gold, 0.68, 0.06, 0.43, 0, 0.78, 0, torso); box(M.gold, 0.66, 0.08, 0.42, 0, 0.12, 0, torso);
-      const cape = new THREE.Group(); cape.position.set(0, 0.8, -0.22); torso.add(cape);
-      box(tm, 0.6, 0.95, 0.03, 0, -0.47, 0, cape);
-      cone(M.gold, 0.14, 0.18, 0, 0.27, 0, head);
-      g.userData.cape = cape; helm.material = M.gold;
-    }
-    if (kind === "boss") { box(M.dark, 0.7, 0.3, 0.44, 0, 0.6, 0, torso); helm.material = M.dark; cone(M.red, 0.06, 0.25, 0, 0.3, 0, head); }
-    return { g, body, hips, legL, legR, armL, armR, torso, head, gun };
+    const P = bodyParts(team, kind === "hero" || kind === "boss" ? kind : ""), mat = B.SM[team];
+    const part = (geo, parent, x, y, z, cast) => { const m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); if (cast) m.castShadow = true; parent.add(m); return m; };
+    const grp = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
+    const g = new THREE.Group();
+    const body = grp(g, 0, 0, 0); body.scale.setScalar(0.86);
+    const hips = grp(body, 0, 1.02, 0);
+    const legL = grp(hips, -0.13, 0, 0), legR = grp(hips, 0.13, 0, 0);
+    part(P.thighL, legL, 0, 0, 0, true); part(P.thighR, legR, 0, 0, 0, true);
+    const shinL = grp(legL, 0, -0.48, 0), shinR = grp(legR, 0, -0.48, 0);
+    part(P.shin, shinL, 0, 0, 0, true); part(P.shin, shinR, 0, 0, 0, true);
+    const torso = grp(hips, 0, 0, 0);
+    part(P.torso, torso, 0, 0, 0, true);
+    const head = grp(torso, 0, 0.84, 0); part(P.head, head, 0, 0, 0, true);
+    const armR = grp(torso, 0.3, 0.64, 0), armL = grp(torso, -0.3, 0.64, 0);
+    part(P.upper, armR); part(P.upper, armL);
+    const foreR = grp(armR, 0, -0.3, 0), foreL = grp(armL, 0, -0.3, 0);
+    part(P.fore, foreR); part(P.fore, foreL);
+    const ln = GUN[gunId].cat === "ln", pistol = GUN[gunId].cat === "pistol";
+    const gg = gunGeo(gunId, eq);
+    const gun = new THREE.Mesh(gg, mat); gun.userData.muzzleZ = gg.userData.muzzleZ; gun.castShadow = true; torso.add(gun);
+    if (ln) { gun.position.set(0.17, 0.82, 0.02); armR.rotation.set(-0.35, 0, 0.35); foreR.rotation.set(-1.9, 0, 0); armL.rotation.set(-1.15, 0, 0.55); foreL.rotation.set(-1.0, 0, 0); }
+    else if (pistol) { gun.position.set(0.0, 0.62, 0.5); armR.rotation.set(-1.45, 0, 0.42); foreR.rotation.set(-0.15, 0, 0); armL.rotation.set(-1.4, 0, -0.42); foreL.rotation.set(-0.2, 0, 0); }
+    else { gun.position.set(0.07, 0.56, 0.3); armR.rotation.set(-0.45, 0, 0.28); foreR.rotation.set(-1.3, -0.5, 0); armL.rotation.set(-1.25, 0, 0.5); foreL.rotation.set(-0.45, 0, 0); }
+    gun.userData.rest = gun.position.z;
+    if (P.cape) { const cape = grp(torso, 0, 0.74, -0.2); part(P.cape, cape, 0, 0, 0, true); g.userData.cape = cape; }
+    return { g, body, hips, legL, legR, shinL, shinR, armL, armR, torso, head, gun };
   }
 
   // ───────────── 탱크 모형 ─────────────
@@ -482,12 +597,14 @@ const Battle = (() => {
       yaw: HALF, pitch: -0.05, time: 0, kills: 0, myKills: 0, lost: 0, musou: 30, kick: 0,
       allyPool: Math.max(0, cfg.me.soldiers), enemyPool: Math.max(0, cfg.enemy.soldiers), spawnT: 0, hudT: 0,
       nukes: cfg.me.nukes.slice(), usedNukes: [], nukeT: 0, paused: true, over: false, locked: false, noLock: false,
+      parts3: {}, SM: [new THREE.MeshLambertMaterial({ vertexColors: true }), new THREE.MeshLambertMaterial({ vertexColors: true })],
       ammo: 0, reloadT: 0, fireCd: 0, glCd: 0, hurtT: 0, shake: 0, zoom: false, camPos: new V3(), bigMap: false,
     };
     buildWorld();
     B.gun = gunStats(cfg.me.heroGun, cfg.me.eq);
     B.ammo = B.gun.mag;
-    if (B.gun.thermal) B.TM[1].emissive = GFX.lin(0x882222);
+    if (B.gun.thermal) { B.TM[1].emissive = GFX.lin(0x882222); B.SM[1].emissive = GFX.lin(0x882222); }
+    B.extra.push(...B.SM);
     B.myHQ = hq(0, HQX0);
     B.enHQ = hq(1, HQX1);
     B.hero = soldier(0, MINX + 75, 0, cfg.me.heroGun, "hero");
@@ -783,7 +900,7 @@ const Battle = (() => {
     muzzleFX(mz, d0, false); if (!g.silent) flashLight(mz, 2.5, 0.05);
     fireSound(g);
     B.kick += Math.min(0.05, g.spread * 1.2 + (GUN[B.cfg.me.heroGun].cat === "sr" ? 0.04 : 0.004)) * (B.zoom ? 0.6 : 1);
-    B.hero.m.gun.position.z = 0.32;
+    B.hero.m.gun.position.z = B.hero.m.gun.userData.rest - 0.06;
     if (g.explosive) {
       const a = aimPoint(g.range * 2);
       const homing = g.homing ? bestTarget(a.o, a.d, 0.5, 600, (e) => e.kind !== "sol") : null;
@@ -965,11 +1082,16 @@ const Battle = (() => {
   function animSoldier(e, moving, dt) {
     const m = e.m;
     e.walk += dt * (moving ? moving * 1.6 : 0);
-    const sw = moving ? Math.sin(e.walk) * 0.7 : 0, k = Math.min(1, dt * 12);
-    m.legL.rotation.x += (sw - m.legL.rotation.x) * k; m.legR.rotation.x += (-sw - m.legR.rotation.x) * k;
-    m.hips.position.y = 0.95 + (moving ? Math.abs(Math.cos(e.walk)) * 0.06 : 0);
-    m.torso.rotation.y = moving ? Math.sin(e.walk) * 0.08 : 0;
-    m.gun.position.z += (0.38 - m.gun.position.z) * Math.min(1, dt * 14);
+    const run = moving > 12, amp = run ? 0.85 : 0.6;
+    const sw = moving ? Math.sin(e.walk) * amp : 0, k = Math.min(1, dt * 12);
+    m.legL.rotation.x += (-sw - m.legL.rotation.x) * k; m.legR.rotation.x += (sw - m.legR.rotation.x) * k;
+    const kl = moving ? 0.1 + Math.max(0, Math.sin(e.walk + 1.3)) * (run ? 1.3 : 0.9) : 0.06, kr = moving ? 0.1 + Math.max(0, Math.sin(e.walk + 1.3 + Math.PI)) * (run ? 1.3 : 0.9) : 0.06;
+    m.shinL.rotation.x += (kl - m.shinL.rotation.x) * k; m.shinR.rotation.x += (kr - m.shinR.rotation.x) * k;
+    m.hips.position.y = 1.02 + (moving ? Math.abs(Math.cos(e.walk)) * (run ? 0.07 : 0.04) - 0.03 : Math.sin(B.time * 1.8 + e.lz) * 0.006);
+    m.torso.rotation.y = moving ? Math.sin(e.walk) * 0.07 : 0;
+    m.body.rotation.x = moving ? (run ? 0.14 : 0.05) : 0;
+    m.head.rotation.x = -m.body.rotation.x * 0.8;
+    m.gun.position.z += (m.gun.userData.rest - m.gun.position.z) * Math.min(1, dt * 14);
     if (e.g.userData.cape) e.g.userData.cape.rotation.x = 0.15 + (moving ? 0.35 + Math.sin(e.walk * 2) * 0.08 : Math.sin(B.time * 2) * 0.05);
   }
   function aiSoldier(e, dt) {
@@ -985,7 +1107,7 @@ const Battle = (() => {
       if (e.cd <= 0 && d < range) {
         const from = new V3(p.x + Math.sin(e.yaw) * 0.8, p.y + 1.5, p.z + Math.cos(e.yaw) * 0.8);
         const camD = from.distanceTo(B.cam.position);
-        e.m.gun.position.z = 0.25;
+        e.m.gun.position.z = e.m.gun.userData.rest - 0.12;
         if (e.gun.explosive) {
           e.cd = rand(3.5, 5);
           shoot(from, center(e.tgt, new V3()), { speed: 70, dmg: e.gun.dmg * 0.6, splash: 6, team: e.team, src: e, size: 0.35, color: 0xd0d0d0, trail: true, model: "missile" });
@@ -1226,7 +1348,7 @@ const Battle = (() => {
       const f = t1.set(Math.sin(B.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(B.yaw) * Math.cos(pitch));
       const base = t2.copy(c.g.position);
       let dist, up, side = 0;
-      if (c === B.hero) { dist = B.zoom ? 2.2 : 6.5; up = 2.4; side = B.zoom ? 0.55 : 1.4; base.y -= (c.jy || 0) * 0.5; }
+      if (c === B.hero) { dist = B.zoom ? 1.7 : 5.4; up = B.zoom ? 2.62 : 2.75; side = 0; base.y -= (c.jy || 0) * 0.5; }
       else if (c.kind === "tank") { dist = 16; up = 6; }
       else { dist = c.len > 20 ? 75 : 52; up = 16; }
       base.y += up;
