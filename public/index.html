@@ -57,8 +57,31 @@
   .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:#2a3b4d; color:#bcd; margin-left:4px; }
   .tag.g { background:#1f5130; color:#9fe0b0; }
   #mapWrap { position:relative; flex:1 1 600px; min-width:300px; }
-  #map { width:100%; border-radius:10px; border:1px solid var(--line); cursor:pointer; display:block; }
-  #nations { flex:0 1 330px; min-width:260px; display:flex; flex-direction:column; gap:8px; }
+  #world3d { position:relative; width:100%; height:max(420px, calc(100vh - 190px)); border-radius:10px; border:1px solid var(--line); overflow:hidden; background:#0b1a28; cursor:grab; user-select:none; }
+  #world3d canvas { display:block; }
+  #world3d .whelp { position:absolute; left:10px; top:10px; font-size:12px; color:#dfe9f2; background:#0009; padding:5px 10px; border-radius:8px; pointer-events:none; }
+  .wlabels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .wl { position:absolute; left:0; top:0; white-space:nowrap; font-size:12px; text-shadow:0 1px 3px #000, 0 0 2px #000; will-change:transform; }
+  .wl.nation { pointer-events:auto; cursor:pointer; background:#0b1218c8; border:1px solid #ffffff38; border-radius:8px; padding:3px 8px; font-weight:700; font-size:13px; display:flex; align-items:center; gap:5px; }
+  .wl.nation i { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .wl.nation small { font-weight:400; color:#b9c8d6; margin-left:3px; }
+  .wl.nation.me { border-color:var(--gold); color:#ffe9a8; }
+  .wl.nation.sel { outline:2px solid var(--gold); background:#2a2410e0; }
+  .wl.army { background:#0009; padding:2px 7px; border-radius:6px; font-size:11px; }
+  .wl.battle { background:#8f1d1dd9; border:1px solid #ff8a80; padding:2px 8px; border-radius:6px; font-weight:700; animation:wpulse 1s infinite; }
+  .wl.float { color:var(--gold); font-weight:800; font-size:15px; }
+  @keyframes wpulse { 50% { box-shadow:0 0 12px #ff5252; } }
+  .wlabels.far .wl.nation small, .wlabels.far .wl.army { display:none; }
+  .wtip { position:absolute; display:none; pointer-events:none; background:#0b1218ee; border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; z-index:3; }
+  .wtip span { color:var(--dim); font-size:12px; }
+  .wmini { position:absolute; right:10px; bottom:10px; width:240px; height:140px; border-radius:8px; border:1px solid #ffffff55; box-shadow:0 2px 10px #0008; cursor:crosshair; background:#123a5a; }
+  #nations { flex:0 1 330px; min-width:260px; display:flex; flex-direction:column; gap:8px; max-height:max(420px, calc(100vh - 160px)); overflow:auto; }
+  #news { background:#0e151c; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font-size:12.5px; line-height:1.55; }
+  #news h4 { margin:0 0 4px; font-size:14px; display:flex; align-items:center; gap:6px; }
+  #news h4:before { content:""; width:8px; height:8px; border-radius:50%; background:#ff3b30; animation:blink 1s infinite; }
+  #news div { border-top:1px solid #ffffff10; padding:3px 0; }
+  #news i { color:var(--dim); font-style:normal; font-size:11px; float:right; }
+  @keyframes blink { 50% { opacity:.2; } }
   .nat { display:flex; align-items:center; gap:8px; }
   .nat .dot { width:14px; height:14px; border-radius:3px; flex:none; }
   .nat .info { flex:1; font-size:13px; }
@@ -106,8 +129,44 @@
   #help { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); font-size:12px; color:#cde; background:#0007; padding:6px 12px; border-radius:8px; white-space:nowrap; }
   #pause { position:absolute; inset:0; background:#000a; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; pointer-events:auto; }
   #pause.on { display:flex; }
-  #mini { position:absolute; right:14px; top:96px; width:170px; height:130px; border:1px solid #fff4; border-radius:6px; background:#0008; }
-  #log { position:absolute; left:14px; top:110px; font-size:13px; line-height:1.5; }
+  #mini { position:absolute; right:14px; top:92px; width:190px; height:190px; border-radius:50%; box-shadow:0 2px 12px #000a; }
+  #log { position:absolute; left:14px; top:128px; font-size:13px; line-height:1.5; }
+  #compass { position:absolute; left:50%; top:10px; transform:translateX(-50%); width:420px; height:24px; border-radius:6px; }
+  #reddot { position:absolute; left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:#ff2a2a; box-shadow:0 0 6px #f00; display:none; }
+  #scope:after { content:""; position:absolute; left:50%; top:50%; width:66vmin; height:66vmin; transform:translate(-50%,-50%); background:linear-gradient(#000,#000) center/1.5px 100% no-repeat, linear-gradient(#000,#000) center/100% 1.5px no-repeat; }
+  #lowhp { position:absolute; inset:0; box-shadow:inset 0 0 160px 40px #a00; opacity:0; }
+  #hurt { position:absolute; left:50%; top:50%; width:220px; height:220px; opacity:0; transition:opacity .4s; }
+  #hurt:before { content:""; position:absolute; left:50%; top:0; transform:translateX(-50%); border:14px solid transparent; border-bottom:26px solid #ff3030cc; border-top:none; filter:drop-shadow(0 0 6px #f00); }
+  #killx { position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px; opacity:0; }
+  #killx:before,#killx:after { content:""; position:absolute; left:16px; top:0; width:3px; height:34px; background:#ff4040; }
+  #killx:before { transform:rotate(45deg); } #killx:after { transform:rotate(-45deg); }
+  #killx.on { animation:kx .45s; }
+  @keyframes kx { 0% { opacity:1; transform:scale(1.5); } 100% { opacity:0; transform:scale(1); } }
+  #muReady { position:absolute; left:50%; top:62%; transform:translateX(-50%); font-weight:800; color:#ffd23f; font-size:16px; display:none; animation:blink 1s infinite; }
+  #kfeed { position:absolute; right:220px; top:96px; display:flex; flex-direction:column; gap:3px; align-items:flex-end; font-size:13px; }
+  #kfeed div { background:#000a; padding:3px 9px; border-radius:5px; border-left:3px solid #5cc8ff; }
+  #kfeed div.bad { border-left-color:#ff4d4d; }
+  #kfeed span { color:#ffd23f; }
+  #nums .num { position:absolute; left:0; top:0; color:#ffe36e; font-weight:800; font-size:15px; text-shadow:0 1px 2px #000; }
+  #nums .num.big { color:#ff7b3b; font-size:20px; }
+  .vbar { position:absolute; left:0; top:0; font-size:11px; text-align:center; }
+  .vbar i { display:block; width:64px; height:5px; background:#0009; border:1px solid #fff6; border-radius:3px; overflow:hidden; margin:2px auto 0; }
+  .vbar b { display:block; height:100%; background:#5cc8ff; }
+  .vbar.en b { background:#ff4d4d; }
+  .vbar.en span { color:#ffb3b3; }
+  #bigmap { position:absolute; inset:5vh 5vw; background:#0b1218f0; border:1px solid var(--line); border-radius:14px; display:none; padding:14px; gap:14px; }
+  #bigmap.on { display:flex; }
+  #bigmap h3 { margin:0 0 6px; }
+  #bmCanvas { width:100%; border-radius:8px; border:1px solid var(--line); }
+  #bmSide { width:320px; flex:none; display:flex; flex-direction:column; gap:8px; }
+  #bmWorld { width:100%; border-radius:8px; border:1px solid var(--line); }
+  #bmNews { font-size:12.5px; line-height:1.6; overflow:auto; }
+  #bmNews i { color:var(--dim); font-style:normal; font-size:11px; }
+  #loading { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 40%, #1d3247, #05080b 70%); display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; font-size:22px; font-weight:800; z-index:5; }
+  #loading.on { display:flex; }
+  #loading .sp { width:46px; height:46px; border:4px solid #ffffff22; border-top-color:var(--gold); border-radius:50%; animation:spin 0.8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .muteBtn { position:fixed; left:12px; bottom:12px; z-index:60; width:40px; height:40px; padding:0; border-radius:50%; font-size:18px; background:#0c1218d0; }
 </style>
 </head>
 <body>
@@ -141,8 +200,8 @@
   <div id="content">
     <div class="tab on" id="tab-map">
       <div class="row">
-        <div id="mapWrap"><canvas id="map" width="960" height="560"></canvas>
-          <div class="muted" style="margin-top:6px">땅을 누르면 그 나라를 볼 수 있어요. 내 영토 한 칸마다 30초에 50원씩 세금이 들어와요.</div></div>
+        <div id="mapWrap"><div id="world3d"><div class="whelp">🖱️ 끌기: 이동 · 오른쪽 끌기: 회전 · 휠: 확대 · 땅 누르기: 나라 보기 · 두 번 누르기: 가까이</div></div>
+          <div class="muted" style="margin-top:6px">세계에서 벌어지는 일이 실시간으로 보여요. 오른쪽 아래 작은 지도를 누르면 그곳으로 가요. 내 영토 한 칸마다 30초에 50원씩 세금이 들어와요.</div></div>
         <div id="nations"></div>
       </div>
     </div>
@@ -163,14 +222,23 @@
     </div>
     <div id="log"></div>
     <div class="tr"><div class="big" id="hScore"></div><div id="hEnemy"></div><div id="hAlly"></div></div>
-    <canvas id="mini" width="170" height="130"></canvas>
+    <canvas id="mini" width="190" height="190"></canvas>
+    <canvas id="compass" width="420" height="24"></canvas>
+    <div id="kfeed"></div>
+    <div id="bars"></div>
+    <div id="nums"></div>
+    <div id="lowhp"></div>
     <div class="bl" id="hVeh"></div>
-    <div class="br"><div class="big" id="hAmmo"></div><div id="hGun"></div><div id="hNuke"></div></div>
-    <div id="scope"></div>
-    <div id="cross"></div><div id="hit"></div>
+    <div class="br"><div class="big" id="hAmmo"></div><div id="hGun"></div><div class="muted" id="hAtt" style="color:#bcd"></div><div id="hNuke"></div></div>
+    <div id="scope"></div><div id="reddot"></div>
+    <div id="cross"></div><div id="hit"></div><div id="killx"></div><div id="hurt"></div>
+    <div id="muReady">⚡ 무쌍 준비 완료! Q</div>
     <div id="dmg"></div><div id="flash"></div>
     <div id="center"></div>
     <div id="help"></div>
+    <div id="bigmap"><div style="flex:1;min-width:0"><h3>🗺️ 전장 지도 <span class="muted">(M 키를 떼면 닫혀요)</span></h3><canvas id="bmCanvas" width="880" height="460"></canvas></div>
+      <div id="bmSide"><h3>🌍 세계 상황 (실시간)</h3><canvas id="bmWorld" width="320" height="187"></canvas><h3>📡 소식</h3><div id="bmNews"></div></div></div>
+    <div id="loading"><div class="sp"></div>전장을 만드는 중...</div>
     <div id="pause">
       <div style="font-size:28px;font-weight:800">잠깐 멈춤</div>
       <div class="muted">화면을 누르면 다시 싸워요 (마우스로 둘러보기)</div>
@@ -183,9 +251,13 @@
 
 <div id="modal"><div id="modalBox"></div></div>
 <div id="toast"></div>
+<button class="muteBtn" id="muteBtn" title="소리 켜기/끄기">🔊</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="data.js"></script>
+<script src="gfx.js"></script>
+<script src="sfx.js"></script>
+<script src="worldmap.js"></script>
 <script src="battle.js"></script>
 <script src="app.js"></script>
 </body>
