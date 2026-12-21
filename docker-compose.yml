@@ -1,0 +1,7 @@
+services:
+  nation-war:
+    build: .
+    image: gtkim8220/nation-war:latest
+    ports:
+      - "8084:8080"
+    restart: unless-stopped

@@ -1,0 +1,9 @@
+{
+  "name": "nation-war",
+  "version": "1.0.0",
+  "private": true,
+  "description": "나라 전쟁 - 나라를 세우고 결투하는 게임 서버",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "8.18.0" }
+}

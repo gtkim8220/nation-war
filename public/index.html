@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>나라 전쟁</title>
+<style>
+  :root { --bg:#10161d; --panel:#18222c; --panel2:#213040; --line:#2f4356; --text:#e8eef4; --dim:#93a4b5; --gold:#f5c542; --red:#e5484d; --green:#3fb950; --blue:#4a90e2; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif; overflow:hidden; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:8px; padding:8px 14px; }
+  button:hover:not(:disabled) { background:#2b4157; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.main { background:#2f6fbd; border-color:#3f86dd; font-weight:700; }
+  button.main:hover:not(:disabled) { background:#3b82d8; }
+  button.danger { background:#8f2a2e; border-color:#b3383d; }
+  button.good { background:#24723a; border-color:#2f9a4c; }
+  input[type=text] { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:#0c1117; color:var(--text); width:100%; }
+  .screen { position:fixed; inset:0; display:none; }
+  .screen.on { display:flex; }
+  .muted { color:var(--dim); font-size:13px; }
+  .money { color:var(--gold); font-weight:700; }
+
+  /* 시작 화면 */
+  #title { align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 30%, #23384d, #0b1016 70%); }
+  #title .box { width:min(440px,92vw); background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:28px; text-align:center; }
+  #title h1 { margin:0 0 4px; font-size:40px; letter-spacing:2px; }
+  #title p { margin:0 0 20px; color:var(--dim); }
+  .swatches { display:flex; gap:8px; justify-content:center; margin:14px 0 20px; flex-wrap:wrap; }
+  .sw { width:30px; height:30px; border-radius:50%; border:3px solid transparent; cursor:pointer; }
+  .sw.sel { border-color:#fff; }
+
+  /* 본부 화면 */
+  #hq { flex-direction:column; }
+  #bar { display:flex; align-items:center; gap:18px; padding:10px 16px; background:#0c1218; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  #bar .flag { width:22px; height:16px; border-radius:3px; display:inline-block; vertical-align:-2px; margin-right:6px; }
+  #bar .nm { font-size:20px; font-weight:800; }
+  #bar .st { font-size:14px; color:var(--dim); }
+  #bar .st b { color:var(--text); }
+  #tabs { display:flex; gap:4px; padding:8px 12px 0; background:#0c1218; flex-wrap:wrap; }
+  #tabs button { border-radius:8px 8px 0 0; border-bottom:none; background:#151f29; }
+  #tabs button.on { background:var(--panel); color:var(--gold); font-weight:700; }
+  #content { flex:1; overflow:auto; background:var(--panel); padding:14px; }
+  .tab { display:none; }
+  .tab.on { display:block; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .card { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .card h4 { margin:0 0 2px; font-size:15px; }
+  .card .c { font-size:12px; color:var(--dim); margin-bottom:6px; }
+  .card .s { font-size:12px; color:#bcd; margin-bottom:8px; line-height:1.5; }
+  .card.own { border-color:#3c8a55; }
+  .card.sel { outline:2px solid var(--gold); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .chips button { padding:5px 10px; font-size:13px; border-radius:20px; }
+  .chips button.on { background:#2f6fbd; }
+  .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:6px; background:#2a3b4d; color:#bcd; margin-left:4px; }
+  .tag.g { background:#1f5130; color:#9fe0b0; }
+  #mapWrap { position:relative; flex:1 1 600px; min-width:300px; }
+  #map { width:100%; border-radius:10px; border:1px solid var(--line); cursor:pointer; display:block; }
+  #nations { flex:0 1 330px; min-width:260px; display:flex; flex-direction:column; gap:8px; }
+  .nat { display:flex; align-items:center; gap:8px; }
+  .nat .dot { width:14px; height:14px; border-radius:3px; flex:none; }
+  .nat .info { flex:1; font-size:13px; }
+  .nat .info b { font-size:14px; }
+  table.list { width:100%; border-collapse:collapse; font-size:14px; }
+  table.list td, table.list th { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  .bar2 { height:8px; background:#0c1117; border-radius:4px; overflow:hidden; }
+  .bar2 i { display:block; height:100%; background:var(--green); }
+
+  /* 창 */
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:50; }
+  #modal.on { display:flex; }
+  #modalBox { width:min(820px,94vw); max-height:90vh; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  #modalBox h2 { margin:0 0 10px; }
+  .btns { display:flex; gap:10px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  .pick { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:6px; max-height:220px; overflow:auto; padding:2px; }
+  .pick label { display:flex; gap:6px; align-items:center; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 8px; font-size:13px; cursor:pointer; }
+  .pick label.on { border-color:var(--gold); }
+  .pick input { accent-color:var(--gold); }
+  h3 { margin:14px 0 6px; font-size:16px; }
+  #toast { position:fixed; left:50%; top:70px; transform:translateX(-50%); z-index:80; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none; }
+  #toast div { background:#0c1218ee; border:1px solid var(--line); border-radius:10px; padding:8px 16px; font-size:15px; }
+
+  /* 전투 화면 */
+  #battle { background:#000; }
+  #battle canvas { display:block; }
+  #hud { position:absolute; inset:0; pointer-events:none; font-size:14px; text-shadow:0 1px 2px #000; }
+  #hud .tl { position:absolute; left:14px; top:12px; }
+  #hud .tr { position:absolute; right:14px; top:12px; text-align:right; }
+  #hud .bl { position:absolute; left:14px; bottom:14px; }
+  #hud .br { position:absolute; right:14px; bottom:14px; text-align:right; }
+  #hud .big { font-size:26px; font-weight:800; }
+  #hud .hb { width:240px; height:14px; background:#0008; border:1px solid #fff5; border-radius:7px; overflow:hidden; margin:4px 0; }
+  #hud .hb i { display:block; height:100%; background:linear-gradient(90deg,#3fb950,#7be28f); }
+  #hud .mb i { background:linear-gradient(90deg,#f5a742,#f5e142); }
+  #cross { position:absolute; left:50%; top:50%; width:24px; height:24px; margin:-12px 0 0 -12px; }
+  #cross:before,#cross:after { content:""; position:absolute; background:#fff; box-shadow:0 0 2px #000; }
+  #cross:before { left:11px; top:0; width:2px; height:24px; }
+  #cross:after { top:11px; left:0; height:2px; width:24px; }
+  #hit { position:absolute; left:50%; top:50%; width:30px; height:30px; margin:-15px; border:2px solid #f55; border-radius:50%; opacity:0; transition:opacity .1s; }
+  #flash { position:absolute; inset:0; background:#fff; opacity:0; }
+  #dmg { position:absolute; inset:0; box-shadow:inset 0 0 120px #f00; opacity:0; transition:opacity .3s; }
+  #scope { position:absolute; inset:0; background:radial-gradient(circle at 50% 50%, transparent 32%, #000 33%); display:none; }
+  #center { position:absolute; left:50%; top:30%; transform:translateX(-50%); font-size:30px; font-weight:800; text-align:center; }
+  #help { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); font-size:12px; color:#cde; background:#0007; padding:6px 12px; border-radius:8px; white-space:nowrap; }
+  #pause { position:absolute; inset:0; background:#000a; display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; pointer-events:auto; }
+  #pause.on { display:flex; }
+  #mini { position:absolute; right:14px; top:96px; width:170px; height:130px; border:1px solid #fff4; border-radius:6px; background:#0008; }
+  #log { position:absolute; left:14px; top:110px; font-size:13px; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div id="title" class="screen on">
+  <div class="box">
+    <h1>나라 전쟁</h1>
+    <p>나라를 세우고, 결투해서, 세계를 차지하세요</p>
+    <div id="newGame">
+      <input id="nameIn" type="text" maxlength="14" placeholder="나라 이름을 정하세요 (예: 하늘 왕국)">
+      <div class="swatches" id="swatches"></div>
+      <button class="main" id="startBtn" style="width:100%;padding:12px">나라 세우기 (시작 돈 10,000원)</button>
+    </div>
+    <div id="contGame" style="display:none;margin-top:14px">
+      <button class="good" id="contBtn" style="width:100%;padding:12px">이어서 하기</button>
+      <button class="danger" id="resetBtn" style="width:100%;margin-top:8px">처음부터 새 나라 만들기</button>
+    </div>
+  </div>
+</div>
+
+<div id="hq" class="screen">
+  <div id="bar"></div>
+  <div id="tabs">
+    <button data-t="map" class="on">🗺️ 세계 지도</button>
+    <button data-t="guns">🔫 무기고</button>
+    <button data-t="veh">🚀 탱크·전투기·군함</button>
+    <button data-t="nuke">☢️ 핵무기</button>
+    <button data-t="army">🪖 군대</button>
+    <button data-t="online">🌐 사람들과 결투</button>
+  </div>
+  <div id="content">
+    <div class="tab on" id="tab-map">
+      <div class="row">
+        <div id="mapWrap"><canvas id="map" width="960" height="560"></canvas>
+          <div class="muted" style="margin-top:6px">땅을 누르면 그 나라를 볼 수 있어요. 내 영토 한 칸마다 30초에 50원씩 세금이 들어와요.</div></div>
+        <div id="nations"></div>
+      </div>
+    </div>
+    <div class="tab" id="tab-guns"></div>
+    <div class="tab" id="tab-veh"></div>
+    <div class="tab" id="tab-nuke"></div>
+    <div class="tab" id="tab-army"></div>
+    <div class="tab" id="tab-online"></div>
+  </div>
+</div>
+
+<div id="battle" class="screen">
+  <div id="hud">
+    <div class="tl">
+      <div class="big" id="hName"></div>
+      <div>체력</div><div class="hb"><i id="hHp"></i></div>
+      <div>무쌍 게이지 (Q)</div><div class="hb mb"><i id="hMu"></i></div>
+    </div>
+    <div id="log"></div>
+    <div class="tr"><div class="big" id="hScore"></div><div id="hEnemy"></div><div id="hAlly"></div></div>
+    <canvas id="mini" width="170" height="130"></canvas>
+    <div class="bl" id="hVeh"></div>
+    <div class="br"><div class="big" id="hAmmo"></div><div id="hGun"></div><div id="hNuke"></div></div>
+    <div id="scope"></div>
+    <div id="cross"></div><div id="hit"></div>
+    <div id="dmg"></div><div id="flash"></div>
+    <div id="center"></div>
+    <div id="help"></div>
+    <div id="pause">
+      <div style="font-size:28px;font-weight:800">잠깐 멈춤</div>
+      <div class="muted">화면을 누르면 다시 싸워요 (마우스로 둘러보기)</div>
+      <button class="main" id="resumeBtn">계속 싸우기</button>
+      <button id="autoBtn">남은 전투를 군대에 맡기기</button>
+      <button class="danger" id="giveupBtn">항복하기</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal"><div id="modalBox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script src="battle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
