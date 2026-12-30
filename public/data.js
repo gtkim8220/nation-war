@@ -109,6 +109,9 @@ G("saiga12", "사이가-12", "러시아", "sg", "12게이지", 6500, 12, 250, 8,
 G("aa12", "AA-12", "미국", "sg", "12게이지", 12000, 12, 300, 8, "dp");
 G("usas12", "USAS-12", "대한민국", "sg", "12게이지", 10000, 12, 360, 10, "dp");
 // ── 기관총
+// 영원의 무기 (et): 이름의 L 숫자가 그대로 위력이에요. 총은 기관총에만 있어요.
+G("eternal_mg", "영원의 기관총 L.965", "영원", "lmg", "영원탄", 999999, 965, 1200, 999, "rn");
+Object.assign(GUNS[GUNS.length - 1], { et: true, base: { range: 400, spread: 0.008, reload: 1.5 } });
 G("m249", "M249", "미국·벨기에", "lmg", "5.56mm", 14000, 26, 800, 100, "r");
 G("negev", "IWI 네게브", "이스라엘", "lmg", "5.56mm", 15000, 26, 950, 150, "r");
 G("k3", "K3 기관총", "대한민국", "lmg", "5.56mm", 13000, 26, 850, 200, "r");
@@ -206,6 +209,11 @@ const SLOTS = { optic: "조준경", muzzle: "총구", under: "총열 아래", ma
 // hp 체력, dmg 한 발 위력, spd 속도
 const VEH = [];
 function V(type, id, name, country, price, hp, dmg, spd, note) { VEH.push({ type, id, name, country, price, hp, dmg, spd, note: note || "" }); }
+// 영원의 무기
+V("tank", "eternal_tank", "영원의 탱크 L.537", "영원", 999999, 5370, 537, 18);
+V("jet", "eternal_jet", "영원의 전투기 L.356", "영원", 999999, 3560, 356, 99);
+V("ship", "eternal_carrier", "영원의 항공모함 L999", "영원", 999999, 19980, 999, 20, "항공모함");
+VEH.forEach((v) => (v.et = true));
 // 탱크
 V("tank", "m4sherman", "M4 셔먼", "미국", 8000, 500, 90, 9);
 V("tank", "t34", "T-34-85", "소련", 8000, 520, 95, 10);
@@ -310,6 +318,9 @@ const VTYPE = { tank: "탱크", jet: "전투기", ship: "군함" };
 // ── 핵무기 (kt = 킬로톤, 폭발 크기)
 const NUKES = [];
 function N(id, name, country, kt, price) { NUKES.push({ id, name, country, kt, price }); }
+// 영원의 핵폭탄: 폭발력은 비밀이라 화면에는 ???로 나와요
+N("eternal_nuke", "영원의 핵폭탄 L.???", "영원", 999999, 9999999);
+NUKES[0].et = true;
 N("littleboy", "리틀 보이", "미국", 15, 100000);
 N("fatman", "팻 맨", "미국", 21, 120000);
 N("shaheen3", "샤힌-III", "파키스탄", 40, 200000);
@@ -339,7 +350,7 @@ const nukeRadius = (kt) => Math.round(40 + 38 * Math.log10(kt + 1));
 // 총 성능 = 부착품까지 계산
 function gunStats(gid, eq) {
   const g = GUN[gid];
-  const b = CATBASE[g.cat];
+  const b = g.base || CATBASE[g.cat];
   const s = { dmg: g.dmg, rpm: g.rpm, mag: g.mag, range: b.range, spread: b.spread, reload: b.reload, zoom: 1.3, silent: has(g, "i") ? 1 : 0, gl: 0, thermal: 0 };
   if (has(g, "b")) s.reload += 0.6;
   for (const slot in eq || {}) {

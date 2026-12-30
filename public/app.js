@@ -355,7 +355,7 @@ function gunCard(g) {
   const s = gunStats(g.id, own ? own.eq : {});
   const eqNames = own ? Object.values(own.eq).map((a) => ATT[a].name).join(", ") : "";
   const tags = (S.heroGun === g.id ? `<span class="tag g">내 무기</span>` : "") + (S.armyGun === g.id ? `<span class="tag g">군대 무기</span>` : "");
-  return `<div class="card ${own ? "own" : ""}"><h4>${esc(g.name)} ${tags}</h4>
+  return `<div class="card ${own ? "own" : ""} ${g.et ? "et" : ""}"><h4>${g.et ? "♾️ " : ""}${esc(g.name)} ${tags}</h4>
     <div class="c">${g.country} · ${CAT[g.cat]} · ${g.cal}</div>
     <div class="s">위력 ${Math.round(s.dmg)}${s.pellets > 1 ? "×" + s.pellets : ""} · 연사 ${g.rpm}/분 · 탄창 ${s.mag}발 · 사거리 ${Math.round(s.range)}${s.explosive ? " · 💥폭발" : ""}${s.homing ? " · 🎯유도" : ""}${s.silent ? " · 소음" : ""}${eqNames ? `<br>부착: ${esc(eqNames)}` : ""}</div>
     ${own ? `<button data-att="${g.id}">부착품</button> <button data-hero="${g.id}" ${S.heroGun === g.id ? "disabled" : ""}>내 무기로</button> <button data-army="${g.id}" ${S.armyGun === g.id ? "disabled" : ""}>군대 무기로</button>`
@@ -417,7 +417,7 @@ function renderVeh() {
   const el = $("#tab-veh");
   el.innerHTML = `<div class="chips">${Object.keys(VTYPE).map((t) => `<button data-t="${t}" class="${t === vehType ? "on" : ""}">${VTYPE[t]} (${VEH.filter((v) => v.type === t).length})</button>`).join("")}</div>
     <div class="muted" style="margin-bottom:8px">돈으로 직접 사야 전투에 데려갈 수 있어요. 같은 것을 여러 대 살 수 있어요. 전투에서 부서져도 다음 전투 전에 고쳐져요.</div>
-    <div class="grid">${VEH.filter((v) => v.type === vehType).map((v) => `<div class="card ${S.veh[v.id] ? "own" : ""}"><h4>${esc(v.name)} ${S.veh[v.id] ? `<span class="tag g">${S.veh[v.id]}대 있음</span>` : ""}</h4>
+    <div class="grid">${VEH.filter((v) => v.type === vehType).map((v) => `<div class="card ${S.veh[v.id] ? "own" : ""} ${v.et ? "et" : ""}"><h4>${v.et ? "♾️ " : ""}${esc(v.name)} ${S.veh[v.id] ? `<span class="tag g">${S.veh[v.id]}대 있음</span>` : ""}</h4>
       <div class="c">${v.country}${v.note ? " · " + v.note : ""}</div><div class="s">체력 ${v.hp} · 위력 ${v.dmg} · 속도 ${v.spd}</div>
       <button class="main" data-vb="${v.id}" ${S.money < v.price ? "disabled" : ""}>사기 ${won(v.price)}</button></div>`).join("")}</div>`;
   el.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { vehType = b.dataset.t; renderVeh(); }));
@@ -429,8 +429,8 @@ function renderVeh() {
 function renderNuke() {
   const el = $("#tab-nuke");
   el.innerHTML = `<div class="muted" style="margin-bottom:8px">핵무기는 한 번 쓰면 없어져요. 전투 중에 <b>N</b> 키로 쏘거나, 세계 지도에서 ☢️ 버튼으로 나라를 바로 공격할 수 있어요. 폭발 반경이 클수록 더 많은 적을 없애요.</div>
-    <div class="grid">${NUKES.map((n) => `<div class="card ${S.nukes[n.id] ? "own" : ""}"><h4>☢️ ${esc(n.name)} ${S.nukes[n.id] ? `<span class="tag g">${S.nukes[n.id]}개 있음</span>` : ""}</h4>
-      <div class="c">${n.country}</div><div class="s">폭발력 ${n.kt >= 1000 ? n.kt / 1000 + "메가톤" : n.kt + "킬로톤"} · 반경 ${nukeRadius(n.kt)}m</div>
+    <div class="grid">${NUKES.map((n) => `<div class="card ${S.nukes[n.id] ? "own" : ""} ${n.et ? "et" : ""}"><h4>${n.et ? "♾️" : "☢️"} ${esc(n.name)} ${S.nukes[n.id] ? `<span class="tag g">${S.nukes[n.id]}개 있음</span>` : ""}</h4>
+      <div class="c">${n.country}</div><div class="s">폭발력 ${n.et ? "???" : n.kt >= 1000 ? n.kt / 1000 + "메가톤" : n.kt + "킬로톤"} · 반경 ${n.et ? "???" : nukeRadius(n.kt) + "m"}</div>
       <button class="main" data-nb="${n.id}" ${S.money < n.price ? "disabled" : ""}>사기 ${won(n.price)}</button></div>`).join("")}</div>`;
   el.querySelectorAll("[data-nb]").forEach((b) => (b.onclick = () => {
     const n = NUKE[b.dataset.nb]; if (S.money < n.price) return;

@@ -54,6 +54,7 @@ const Battle = (() => {
       stone: L(0xb7b0a0), sand: L(0xc9b27c), wallT: new THREE.MeshLambertMaterial({ map: GFX.wall() }), concrete: L(0x8d8a84),
       crater: new THREE.MeshBasicMaterial({ color: 0x1b1611, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       debris: L(0x3a3632), burnt: L(0x2a2522),
+      et: L(0xf0a010, { emissive: GFX.lin(0x4a2800) }), etD: L(0x6a35c9, { emissive: GFX.lin(0x2c0f66) }), // 영원의 무기 (금색·보라색)
     };
     addEventListener("resize", () => { R.setSize(innerWidth, innerHeight); if (B) { B.cam.aspect = innerWidth / innerHeight; B.cam.updateProjectionMatrix(); } });
     addEventListener("keydown", (e) => { if (!B) return; const rep = e.repeat; keys[e.code] = true; if (!rep) onKey(e); if (["Space", "Tab"].includes(e.code)) e.preventDefault(); });
@@ -103,7 +104,7 @@ const Battle = (() => {
 
   // ───────────── 총 모형 (부착품까지) ─────────────
   function gunModel(gid, eq) {
-    const g = new THREE.Group(), gun = GUN[gid], cat = gun.cat, w = WOODY.has(gid) ? M.wood : M.gun;
+    const g = new THREE.Group(), gun = GUN[gid], cat = gun.cat, w = gun.et ? M.etD : WOODY.has(gid) ? M.wood : M.gun, mg = gun.et ? M.et : M.gun;
     const len = { pistol: 0.22, smg: 0.42, ar: 0.62, br: 0.72, sg: 0.7, lmg: 0.75, dmr: 0.8, sr: 0.88, ln: 1.1 }[cat];
     let muzzleZ = len;
     if (cat === "ln") {
@@ -111,12 +112,12 @@ const Battle = (() => {
       box(M.gun, 0.04, 0.16, 0.06, 0, -0.12, 0.05, g); box(M.gun, 0.05, 0.08, 0.14, 0.09, 0.05, 0.1, g);
       muzzleZ = 0.95;
     } else {
-      box(M.gun, 0.07, 0.11, len * 0.55, 0, 0, 0, g);
-      cyl(M.gun, cat === "sg" ? 0.026 : 0.016, len * 0.62, 0, 0.02, len * 0.56, g, HALF);
+      box(mg, 0.07, 0.11, len * 0.55, 0, 0, 0, g);
+      cyl(mg, cat === "sg" ? 0.026 : 0.016, len * 0.62, 0, 0.02, len * 0.56, g, HALF);
       if (cat !== "pistol") { box(w, 0.06, 0.12, len * 0.36, 0, -0.025, -len * 0.44, g); box(w, 0.075, 0.09, len * 0.3, 0, 0, len * 0.32, g); }
       box(M.gun, 0.045, 0.12, 0.05, 0, -0.1, -0.06, g, 0.25);
       if (["ar", "smg", "br", "dmr"].includes(cat) && !(eq && eq.mag)) box(M.gun, 0.05, 0.19, 0.07, 0, -0.15, 0.1, g, ["ak47", "akm", "type56", "ak74m", "ak12"].includes(gid) ? -0.35 : -0.1);
-      if (cat === "lmg") box(M.olive, 0.12, 0.13, 0.14, 0.07, -0.1, 0.04, g);
+      if (cat === "lmg") box(gun.et ? M.et : M.olive, 0.12, 0.13, 0.14, 0.07, -0.1, 0.04, g);
       if ((cat === "sr" || cat === "dmr") && !(eq && eq.optic)) { cyl(M.gun, 0.03, 0.3, 0, 0.1, 0.02, g, HALF); cyl(M.gun, 0.04, 0.05, 0, 0.1, 0.17, g, HALF); }
       if (cat === "sg") box(w, 0.06, 0.06, 0.2, 0, -0.06, len * 0.34, g);
       muzzleZ = len * 0.87;
@@ -294,7 +295,7 @@ const Battle = (() => {
 
   // ───────────── 탱크 모형 ─────────────
   function tankModel(team, v) {
-    const g = new THREE.Group(), tm = B.TM[team], td = B.TD[team];
+    const g = new THREE.Group(), tm = v.et ? M.et : B.TM[team], td = v.et ? M.etD : B.TD[team];
     const ww2 = v.price < 16000, ifv = ["bmp3", "bradley", "k21"].includes(v.id), spg = v.id === "k9";
     for (const s of [-1, 1]) {
       box(M.track, 0.85, 0.85, 6.6, s * 1.75, 0.5, 0, g);
@@ -344,10 +345,10 @@ const Battle = (() => {
     return (SHAPES[kind] = geo);
   }
   function jetModel(team, v) {
-    const g = new THREE.Group(), body = new THREE.Group(), tm = B.TM[team], td = B.TD[team];
+    const g = new THREE.Group(), body = new THREE.Group(), tm = v.et ? M.et : B.TM[team], td = v.et ? M.etD : B.TD[team];
     g.add(body); g.rotation.order = "YXZ";
     const prop = ["zero", "p51", "spitfire", "bf109"].includes(v.id), bomber = v.note === "폭격기", attack = ["a10", "su25"].includes(v.id);
-    const twin = ["f22", "f35", "f15ex", "su27", "su35", "su57", "j20", "kf21", "f14", "fa18", "mig29", "mig31"].includes(v.id);
+    const twin = ["eternal_jet", "f22", "f35", "f15ex", "su27", "su35", "su57", "j20", "kf21", "f14", "fa18", "mig29", "mig31"].includes(v.id);
     const glows = [];
     if (v.id === "b2") {
       shadow(mk(wingGeo("flying"), td, 0, 0, 0, 1, 1, 1, body));
@@ -394,7 +395,7 @@ const Battle = (() => {
     return t;
   }
   function shipModel(team, v) {
-    const g = new THREE.Group(), tm = B.TM[team];
+    const g = new THREE.Group(), tm = v.et ? M.et : B.TM[team], h2 = v.et ? M.et : M.hull2;
     const carrier = v.note === "항공모함", sub = v.note === "잠수함", bb = ["iowa", "yamato", "bismarck"].includes(v.id), small = ["pkg", "fff"].includes(v.id);
     const turrets = []; let radar = null, len;
     if (sub) {
@@ -404,12 +405,12 @@ const Battle = (() => {
       box(tm, 1.32, 0.4, 5.22, 0, 3.6, 5, g);
     } else if (carrier) {
       len = 72; const w = 17;
-      const hull = new THREE.Mesh(hullGeo(w, len, 6), [M.deckM, M.hull]); hull.position.y = -2; hull.castShadow = hull.receiveShadow = true; g.add(hull);
+      const hull = new THREE.Mesh(hullGeo(w, len, 6), [M.deckM, v.et ? M.etD : M.hull]); hull.position.y = -2; hull.castShadow = hull.receiveShadow = true; g.add(hull);
       const dk = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, len * 0.78), new THREE.MeshLambertMaterial({ map: GFX.deck() }));
       dk.rotation.x = -HALF; dk.position.set(0, 4.03, -len * 0.06); g.add(dk); B.extra.push(dk.geometry);
-      shadow(box(M.hull2, 3.5, 7, 12, w * 0.36, 7.5, -6, g)); box(M.glass, 3.55, 0.8, 11, w * 0.36, 9.6, -6, g);
+      shadow(box(h2, 3.5, 7, 12, w * 0.36, 7.5, -6, g)); box(M.glass, 3.55, 0.8, 11, w * 0.36, 9.6, -6, g);
       cyl(M.metal, 0.2, 6, w * 0.36, 14, -6, g); radar = box(M.metal, 3, 0.8, 0.2, w * 0.36, 16.5, -6, g);
-      for (let i = 0; i < 4; i++) { const j = new THREE.Group(); j.position.set(-4 + (i % 2) * 3, 4.5, 10 - i * 7); j.rotation.y = 0.5; j.scale.setScalar(0.45); g.add(j); cone(M.hull2, 0.6, 6, 0, 0, 0, j, HALF); box(M.hull2, 6, 0.2, 2, 0, 0, -0.5, j); }
+      for (let i = 0; i < 4; i++) { const j = new THREE.Group(); j.position.set(-4 + (i % 2) * 3, 4.5, 10 - i * 7); j.rotation.y = 0.5; j.scale.setScalar(0.45); g.add(j); cone(h2, 0.6, 6, 0, 0, 0, j, HALF); box(h2, 6, 0.2, 2, 0, 0, -0.5, j); }
       box(tm, w * 1.01, 0.5, len * 0.6, 0, 0.4, -len * 0.08, g);
     } else {
       len = bb ? 62 : small ? 28 : v.hp > 3000 ? 46 : 40; const w = bb ? 11 : small ? 6 : 8.5, h = bb ? 6 : 4.5;
