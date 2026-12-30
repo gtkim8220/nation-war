@@ -1020,7 +1020,7 @@ const Battle = (() => {
     let p = a.p;
     if (!a.e && a.d.y >= -0.02) p = B.enHQ.g.position.clone();
     p.y = surfH(p.x, p.z);
-    B.nukeT = 3; B.nukeAt = p; B.nukeKt = n.kt;
+    B.nukeT = 3; B.nukeAt = p; B.nukeKt = n.kt; B.nukeEt = !!n.et;
     addLog(`☢️ ${n.name} 발사! 3초 뒤에 떨어져요!`);
     $("#center").textContent = `☢️ ${n.name} 발사!`;
     SFX.play("alarm");
@@ -1044,9 +1044,10 @@ const Battle = (() => {
     for (const e of B.ents) {
       if (!e.alive || e.team === 0) continue;
       const d = Math.hypot(e.g.position.x - p.x, e.g.position.z - p.z);
-      if (d < R0 + e.r) { damage(e, 1e7, "boom", "me"); n++; }
+      // 영원의 핵폭탄은 어디에 있든 모두 없애요
+      if (B.nukeEt || d < R0 + e.r) { damage(e, 1e7, "boom", "me"); n++; }
     }
-    const pool = Math.min(B.enemyPool, Math.round(B.enemyPool * Math.min(1, R0 / 250)));
+    const pool = Math.min(B.enemyPool, Math.round(B.enemyPool * (B.nukeEt ? 1 : Math.min(1, R0 / 250))));
     B.enemyPool -= pool; B.kills += pool;
     addLog(`☢️ 핵폭발! 적 ${n + pool}명/대를 없앴어요`);
     $("#center").textContent = "";

@@ -246,6 +246,7 @@ function aiWar() {
   addNews("🪖", `${A.name} 군대가 ${Bn.name}(으)로 진군해요`);
   setTimeout(() => {
     dropLive(LIVE.armies, army);
+    if (S.owner[toR] !== b || regionsOf(a) === 0) { aiWars--; return; } // 가는 동안 나라가 망했거나 땅 주인이 바뀌었어요
     const R0 = MAP.regions[toR];
     const bt = { id: liveId++, x: R0.cx, y: R0.cy, label: `${A.name} vs ${Bn.name}`, mine: false };
     LIVE.battles.push(bt);
@@ -336,7 +337,7 @@ function renderNations() {
   S.nations.forEach((n, k) => {
     const i = k + 1, rc = regionsOf(i);
     const friend = n.friendUntil > Date.now();
-    const status = n.conqueredBy && rc === 0 ? `<span class="tag" style="background:#5a1f1f;color:#ffb3b3">${esc(natName(n.conqueredBy))}에게 멸망</span>` : !n.alive || rc === 0 ? `<span class="tag g">내 영토가 됨</span>` : friend ? `<span class="tag">휴전 중</span>` : "";
+    const status = n.doomed ? `<span class="tag" style="background:#5a1f1f;color:#ffb3b3">♾️ 핵폭탄에 멸망</span>` : n.conqueredBy && rc === 0 ? `<span class="tag" style="background:#5a1f1f;color:#ffb3b3">${esc(natName(n.conqueredBy))}에게 멸망</span>` : !n.alive || rc === 0 ? `<span class="tag g">내 영토가 됨</span>` : friend ? `<span class="tag">휴전 중</span>` : "";
     h += `<div class="card nat ${selNation === i ? "sel" : ""}" data-fx="${i}" style="cursor:pointer"><span class="dot" style="background:${n.color}"></span>
       <div class="info"><b>${esc(n.name)}</b> ${n.beaten > 0 && rc > 0 ? `<span class="tag g">✅ 이김</span>` : ""}${status}<br><span class="muted">강함 ${"★".repeat(Math.min(10, Math.round(n.lvl + n.beaten * 0.7)))} · 영토 ${rc}칸</span></div>
       ${n.alive && rc > 0 ? `<button data-ch="${i}">결투 신청</button>${Object.keys(S.nukes).length ? `<button data-nk="${i}" title="핵무기로 공격">☢️</button>` : ""}` : ""}</div>`;
@@ -430,7 +431,7 @@ function renderNuke() {
   const el = $("#tab-nuke");
   el.innerHTML = `<div class="muted" style="margin-bottom:8px">핵무기는 한 번 쓰면 없어져요. 전투 중에 <b>N</b> 키로 쏘거나, 세계 지도에서 ☢️ 버튼으로 나라를 바로 공격할 수 있어요. 폭발 반경이 클수록 더 많은 적을 없애요.</div>
     <div class="grid">${NUKES.map((n) => `<div class="card ${S.nukes[n.id] ? "own" : ""} ${n.et ? "et" : ""}"><h4>${n.et ? "♾️" : "☢️"} ${esc(n.name)} ${S.nukes[n.id] ? `<span class="tag g">${S.nukes[n.id]}개 있음</span>` : ""}</h4>
-      <div class="c">${n.country}</div><div class="s">폭발력 ${n.et ? "???" : n.kt >= 1000 ? n.kt / 1000 + "메가톤" : n.kt + "킬로톤"} · 반경 ${n.et ? "???" : nukeRadius(n.kt) + "m"}</div>
+      <div class="c">${n.country}</div><div class="s">폭발력 ${n.et ? "???" : n.kt >= 1000 ? n.kt / 1000 + "메가톤" : n.kt + "킬로톤"} · 반경 ${n.et ? "???<br><b style=\"color:#ffd86b\">쓰면 내 나라만 남고 모든 나라가 망해요!</b>" : nukeRadius(n.kt) + "m"}</div>
       <button class="main" data-nb="${n.id}" ${S.money < n.price ? "disabled" : ""}>사기 ${won(n.price)}</button></div>`).join("")}</div>`;
   el.querySelectorAll("[data-nb]").forEach((b) => (b.onclick = () => {
     const n = NUKE[b.dataset.nb]; if (S.money < n.price) return;
@@ -508,6 +509,7 @@ function aiChallenges() {
   aiChallengeModal(i);
 }
 function aiChallengeModal(i) {
+  if (S && regionsOf(i) === 0) return;
   if (inBattle || modalOpen || !S || !$("#hq").classList.contains("on")) { addNews("🏳️", `${S.nations[i - 1].name} 군대가 돌아갔어요`); return; }
   const n = S.nations[i - 1];
   const enemy = aiArmy(i);
@@ -584,7 +586,7 @@ function autoResolve(me, enemy) {
     + me.nukes.reduce((s, id) => s + nukeRadius(NUKE[id].kt) * 40, 0);
   const ep = Math.max(1, armyPower(enemy));
   const chance = Math.pow(mp, 1.6) / (Math.pow(mp, 1.6) + Math.pow(ep, 1.6));
-  const win = Math.random() < chance;
+  const win = me.nukes.some((id) => NUKE[id].et) || Math.random() < chance;
   const ratio = ep / (mp + ep);
   const lost = Math.min(me.soldiers, Math.round(me.soldiers * (win ? ratio * 0.5 : 0.3 + ratio * 0.5)));
   return { won: win, time: Math.round(60 + 400 * ratio + Math.random() * 60), kills: Math.round(enemy.soldiers * (win ? 1 : 1 - ratio)), lostSoldiers: lost, usedNukes: me.nukes.slice(), auto: true, chance };
@@ -613,16 +615,37 @@ function myBattleStart(enemy, ctx) {
   LIVE.battles.push(myBattle);
   addNews("⚔️", `${S.name}와(과) ${enemy.name}의 결투가 시작됐어요!`);
 }
+// 영원의 핵폭탄: 내 나라만 남고 세계의 모든 나라가 망해요
+const usedDoom = (res) => (res.usedNukes || []).some((id) => NUKE[id].et);
+function doomWorld() {
+  const caps = S.nations.map((n, k) => (regionsOf(k + 1) > 0 ? labelRegion(k + 1) : -1)).filter((r) => r >= 0);
+  S.nations.forEach((n, k) => { if (regionsOf(k + 1) > 0) { n.alive = false; n.doomed = true; addNews("💀", `${n.name}이(가) 영원의 핵폭탄에 멸망했어요!`); } });
+  S.owner = S.owner.map(() => 0); selNation = -1;
+  addNews("♾️", `세계에 ${S.name}만 남았어요!`);
+  setTimeout(() => caps.forEach((r) => floatText(r, "💀 멸망")), 400);
+  save();
+  return caps.length;
+}
 function finishBattle(res, c, ctx) {
+  const doom = usedDoom(res);
+  if (doom && ctx.kind === "ai") res.won = true;
   if (myBattle) { dropLive(LIVE.battles, myBattle); myBattle = null; }
   addNews(res.won ? "🏆" : "😢", `${S.name}이(가) ${c.enemy.name}에게 ${res.won ? "이겼어요!" : "졌어요"}`);
   S.soldiers = Math.max(0, S.soldiers - (res.lostSoldiers || 0));
   for (const id of res.usedNukes || []) { S.nukes[id]--; if (S.nukes[id] <= 0) delete S.nukes[id]; }
   save();
+  const fallen = doom ? doomWorld() : 0;
   if (ctx.kind === "human") return humanResult(res, c, ctx);
   const n = S.nations[ctx.idx - 1];
   const summary = `걸린 시간 ${Math.floor(res.time / 60)}분 ${res.time % 60}초 · 쓰러뜨린 적 ${res.kills} · 잃은 병사 ${res.lostSoldiers || 0}명${res.usedNukes && res.usedNukes.length ? ` · 쓴 핵무기 ${res.usedNukes.length}개` : ""}`;
-  if (res.won) {
+  if (doom) {
+    S.money += WIN_MONEY; S.wins++; save(); SFX.play("bigboom", 1.2);
+    curTab = "map";
+    document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.t === "map"));
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x.id === "tab-map"));
+    modal(`<h2>♾️ 세계가 무너졌어요!</h2><div class="s" style="font-size:16px;line-height:1.8">영원의 핵폭탄이 터져서 나라 <b>${fallen}개</b>가 모두 망했어요.<br>이제 세계에는 <b>${esc(S.name)}</b>만 남았어요!<br>모든 땅이 내 영토가 됐어요. (${regionsOf(0)}칸)<br>상금 <b class="money">+${won(WIN_MONEY)}</b></div><div class="btns"><button class="main" id="mOk">좋아요</button></div>`);
+    $("#mOk").onclick = () => { closeModal(); refresh(); };
+  } else if (res.won) {
     S.money += WIN_MONEY; S.wins++; save(); SFX.play("coin");
     modal(`<h2>🏆 승리! ${esc(n.name)}을(를) 이겼어요!</h2><div class="s" style="font-size:16px">상금 <b class="money">+${won(WIN_MONEY)}</b><br>${summary}</div>
       <h3>${esc(n.name)}을(를) 어떻게 할까요?</h3>
@@ -653,7 +676,7 @@ function nukeNation(i) {
   const n = S.nations[i - 1];
   const list = Object.keys(S.nukes);
   if (!list.length) return;
-  modal(`<h2>☢️ ${esc(n.name)}을(를) 핵무기로 공격할까요?</h2><div class="muted">핵무기는 한 번 쓰면 없어져요. 성공하면 결투에서 이긴 것과 같아요.</div>
+  modal(`<h2>☢️ ${esc(n.name)}을(를) 핵무기로 공격할까요?</h2><div class="muted">핵무기는 한 번 쓰면 없어져요. 성공하면 결투에서 이긴 것과 같아요.${S.nukes.eternal_nuke ? `<br><b style="color:#ffd86b">♾️ 영원의 핵폭탄을 쓰면 내 나라만 남고 모든 나라가 망해요!</b>` : ""}</div>
     <div class="pick" style="margin-top:10px">${list.map((id, k) => `<label class="${k ? "" : "on"}"><input type="radio" name="nk" value="${id}" ${k ? "" : "checked"}>${NUKE[id].name} (${S.nukes[id]}개)</label>`).join("")}</div>
     <div class="btns"><button id="mNo">취소</button><button class="danger" id="mGo">발사!</button></div>`);
   $("#mNo").onclick = closeModal;
@@ -743,6 +766,7 @@ function onNet(m) {
 }
 function humanResult(res, c, ctx) {
   netSend({ t: "result", bid: ctx.bid, won: res.won, time: res.time, kills: res.kills });
+  if (usedDoom(res)) toast("♾️ 내 세계의 모든 나라가 망했어요!");
   modal(`<h2>⏳ 상대의 결과를 기다리는 중...</h2><div class="s">내 결과: ${res.won ? "승리" : "패배"} · ${Math.floor(res.time / 60)}분 ${res.time % 60}초 · 쓰러뜨린 적 ${res.kills}<br>상대도 싸움을 마치면 누가 이겼는지 알려 줘요.</div>`);
 }
 function humanOutcome(m) {
