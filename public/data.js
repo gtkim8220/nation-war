@@ -109,7 +109,7 @@ G("saiga12", "사이가-12", "러시아", "sg", "12게이지", 6500, 12, 250, 8,
 G("aa12", "AA-12", "미국", "sg", "12게이지", 12000, 12, 300, 8, "dp");
 G("usas12", "USAS-12", "대한민국", "sg", "12게이지", 10000, 12, 360, 10, "dp");
 // ── 기관총
-// 영원의 무기 (et): 이름의 L 숫자가 그대로 위력이에요. 총은 기관총에만 있어요.
+// 영원의 무기 (et): 총은 기관총에만 있어요.
 G("eternal_mg", "영원의 기관총 L.965", "영원", "lmg", "영원탄", 999999, 965, 1200, 999, "rn");
 Object.assign(GUNS[GUNS.length - 1], { et: true, base: { range: 400, spread: 0.008, reload: 1.5 } });
 G("m249", "M249", "미국·벨기에", "lmg", "5.56mm", 14000, 26, 800, 100, "r");
@@ -210,8 +210,8 @@ const SLOTS = { optic: "조준경", muzzle: "총구", under: "총열 아래", ma
 const VEH = [];
 function V(type, id, name, country, price, hp, dmg, spd, note) { VEH.push({ type, id, name, country, price, hp, dmg, spd, note: note || "" }); }
 // 영원의 무기
-V("tank", "eternal_tank", "영원의 탱크 L.537", "영원", 999999, 5370, 537, 18);
-V("jet", "eternal_jet", "영원의 전투기 L.356", "영원", 999999, 3560, 356, 99);
+V("tank", "eternal_tank", "영원의 탱크 L.537", "영원", 999999, 5370, 987, 18);
+V("jet", "eternal_jet", "영원의 전투기 L.356", "영원", 999999, 3560, 993, 99);
 V("ship", "eternal_carrier", "영원의 항공모함 L999", "영원", 999999, 19980, 999, 20, "항공모함");
 VEH.forEach((v) => (v.et = true));
 // 탱크
