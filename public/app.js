@@ -8,10 +8,6 @@ const START_MONEY = 10000, WIN_MONEY = 15000, TAX_PER_REGION = 50, TAX_EVERY = 3
 const SOLDIER_PRICE = 300, MAX_SOLDIERS = 500;
 const MAX_DEPLOY = { tank: 6, jet: 6, ship: 4 };
 const COLORS = ["#2e7dff", "#00c2a8", "#ff4fa3", "#ffd400", "#b04ce0", "#f2f2f2", "#00e676", "#ff5722"];
-const AI_NATIONS = [
-  ["레드스톤 공화국", "#c0392b", 1], ["초원 부족연합", "#7cb342", 2], ["사막왕국 알자르", "#d4a24c", 3], ["푸른섬 연합", "#26a6d9", 4],
-  ["북해 연방", "#6a5acd", 5], ["철의 제국", "#78909c", 6], ["태양 제국", "#ff9800", 7], ["흑룡 연방", "#3d3d3d", 8],
-];
 
 let S = null; // 저장되는 나라 상태
 let pickedColor = COLORS[0];
@@ -21,22 +17,22 @@ function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } cat
 function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
 function newState(name, color) {
   return {
-    v: 1, name, color, money: START_MONEY, soldiers: 20, wins: 0, losses: 0,
+    v: 1, stage: STAGE_NO, name, color, money: START_MONEY, soldiers: 20, wins: 0, losses: 0,
     guns: { glock17: { att: [], eq: {} }, ak47: { att: [], eq: {} } }, heroGun: "glock17", armyGun: "ak47",
     veh: {}, nukes: {}, owner: MAP.regions.map((r) => r.home),
-    nations: AI_NATIONS.map(([n, c, l]) => ({ name: n, color: c, lvl: l, alive: true, beaten: 0, friendUntil: 0 })),
+    nations: stageNations(STAGE_NO),
     vassals: [], vassalOf: "", lastTax: Date.now(),
   };
 }
 
-// ───────────────────────── 세계 지도 만들기 (항상 같은 모양) ─────────────────────────
+// ───────────────────────── 세계 지도 만들기 (단계마다 정해진 모양) ─────────────────────────
 function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const MAP = (() => {
+function makeMap(stage) {
+  const { conts, seed } = stageDef(stage);
   const W = 960, H = 560, CS = 4, GW = W / CS, GH = H / CS;
-  const conts = [[220, 190, 175, 120], [290, 400, 120, 95], [600, 175, 210, 110], [710, 390, 160, 110], [470, 310, 95, 75], [870, 110, 70, 60], [110, 470, 70, 50]];
   const field = (x, y) => { let v = -1; for (const [cx, cy, rx, ry] of conts) v = Math.max(v, 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2); return v + 0.13 * Math.sin(x * 0.045) * Math.cos(y * 0.055); };
   const land = (x, y) => field(x, y) > 0;
-  const r = rng(20261221);
+  const r = rng(seed);
   const seeds = [];
   for (let i = 0; i < 8000 && seeds.length < 48; i++) {
     const x = 20 + r() * (W - 40), y = 20 + r() * (H - 40);
@@ -78,7 +74,8 @@ const MAP = (() => {
   }
   regions.forEach((A, i) => regions.forEach((B, j) => { if (i !== j && (A.x - B.x) ** 2 + (A.y - B.y) ** 2 < 130 * 130 && adj[i].size < 3) { adj[i].add(j); adj[j].add(i); } }));
   return { W, H, CS, GW, GH, cell, regions, field, adj: adj.map((s) => [...s]) };
-})();
+}
+const MAP = makeMap(STAGE_NO);
 
 const natColor = (i) => (i === 0 ? S.color : S.nations[i - 1].color);
 const natName = (i) => (i === 0 ? S.name : S.nations[i - 1].name);
@@ -142,6 +139,39 @@ function drawWorldInset(g, w, h) {
   for (const b of LIVE.battles) {
     g.strokeStyle = (now / 300) % 2 < 1 ? "#ff3b30" : "#ffd23f"; g.lineWidth = 2.5; g.beginPath(); g.arc(b.x * sx, b.y * sy, b.mine ? 10 : 7, 0, 7); g.stroke();
   }
+}
+
+// ───────────────────────── 단계 ─────────────────────────
+// 한 번이라도 이긴 나라, 또는 땅이 하나도 없는 나라는 끝난 나라예요
+const nationDone = (i) => S.nations[i - 1].beaten > 0 || regionsOf(i) === 0;
+const stageDone = () => S.nations.filter((n, k) => nationDone(k + 1)).length;
+const stageCleared = () => stageDone() === S.nations.length;
+function stageStrip() {
+  const first = Math.max(1, STAGE_NO - 3);
+  return `<div class="stages">${[0, 1, 2, 3, 4].map((k) => { const n = first + k; return `<span class="${n < STAGE_NO ? "done" : n === STAGE_NO ? "now" : ""}" title="${stageDef(n).name}">${n < STAGE_NO ? "✅" : n === STAGE_NO ? stageDef(n).icon : "🔒"} ${n}단계</span>`; }).join("")}</div>`;
+}
+function stageClearModal() {
+  const d = stageDef(STAGE_NO + 1);
+  S.clearShown = true; save(); SFX.play("win"); addNews("🎉", `${S.name}이(가) ${STAGE_NO}단계를 깼어요!`);
+  modal(`<h2>🎉 ${STAGE_NO}단계 클리어!</h2><div class="s" style="font-size:16px;line-height:1.8">${esc(STAGE.name)}의 모든 나라를 이겼어요!<br><br>
+      <b>${d.icon} ${STAGE_NO + 1}단계: ${d.name}</b>이(가) 열렸어요.<br>• 새로운 세계 지도에서 더 강한 나라 8개와 싸워요.<br>• 돈, 병사, 총, 차량, 핵무기는 그대로 가져가요.<br>• 영토는 새 세계의 처음 땅에서 다시 시작해요.</div>
+    <div class="btns"><button id="mStay">여기 더 있기</button><button class="main" id="mNext">${STAGE_NO + 1}단계로 가기 ▶</button></div>`);
+  $("#mStay").onclick = () => { closeModal(); refresh(); };
+  $("#mNext").onclick = nextStage;
+}
+function nextStage() {
+  if (inBattle || !stageCleared()) return;
+  const n = STAGE_NO + 1;
+  S.stage = n; S.owner = makeMap(n).regions.map((r) => r.home); S.nations = stageNations(n); S.clearShown = false; S.lastTax = Date.now();
+  save();
+  // 새 지도로 다시 열고 바로 이어서 해요
+  try { sessionStorage.setItem("nw-next", "1"); } catch (e) {}
+  S = null; location.reload();
+}
+// 창이 떠 있거나 싸우는 중이면 기다렸다가 알려 줘요
+function checkStage() {
+  if (S.clearShown || inBattle || modalOpen || !$("#hq").classList.contains("on") || !stageCleared()) return;
+  stageClearModal();
 }
 
 // ───────────────────────── 실시간 세계 상황 ─────────────────────────
@@ -279,6 +309,7 @@ function renderBar() {
     <span class="st">돈 <b class="money">${won(S.money)}</b></span>
     <span class="st">병사 <b>${S.soldiers}</b>명</span>
     <span class="st">영토 <b>${regionsOf(0)}</b>칸</span>
+    <span class="st">${STAGE.icon} <b>${STAGE_NO}단계</b> ${STAGE.name}</span>
     <span class="st">전력 <b>${myPower().toLocaleString()}</b></span>
     <span class="st">승리 <b>${S.wins}</b> · 패배 <b>${S.losses}</b></span>
     <span class="st" id="netSt"></span>`;
@@ -286,17 +317,20 @@ function renderBar() {
 }
 function renderNations() {
   const el = $("#nations");
-  let h = `<div class="card"><h4>내 나라: ${esc(S.name)}</h4><div class="s">영토 ${regionsOf(0)}칸 · 전력 ${myPower().toLocaleString()}${S.vassals.length ? `<br>속국: ${S.vassals.map(esc).join(", ")}` : ""}</div>
+  let h = `<div class="card"><h4>${STAGE.icon} ${STAGE_NO}단계: ${STAGE.name}</h4>${stageStrip()}<div class="s">이긴 나라 <b>${stageDone()}</b> / ${S.nations.length}</div><div class="bar2"><i style="width:${(stageDone() / S.nations.length) * 100}%"></i></div>
+    ${stageCleared() ? `<button class="main" id="nextStageBtn" style="width:100%;margin-top:8px">${STAGE_NO + 1}단계로 가기 ▶</button>` : `<div class="muted" style="margin-top:6px">모든 나라를 한 번씩 이기면 ${STAGE_NO + 1}단계가 열려요.</div>`}</div>
+    <div class="card"><h4>내 나라: ${esc(S.name)}</h4><div class="s">영토 ${regionsOf(0)}칸 · 전력 ${myPower().toLocaleString()}${S.vassals.length ? `<br>속국: ${S.vassals.map(esc).join(", ")}` : ""}</div>
     <div class="muted">다른 나라를 이기면 <span class="money">15,000원</span>을 받고, 그 나라를 그대로 두거나 내 영토로 만들 수 있어요.</div></div><div id="news"></div>`;
   S.nations.forEach((n, k) => {
     const i = k + 1, rc = regionsOf(i);
     const friend = n.friendUntil > Date.now();
     const status = n.conqueredBy && rc === 0 ? `<span class="tag" style="background:#5a1f1f;color:#ffb3b3">${esc(natName(n.conqueredBy))}에게 멸망</span>` : !n.alive || rc === 0 ? `<span class="tag g">내 영토가 됨</span>` : friend ? `<span class="tag">휴전 중</span>` : "";
     h += `<div class="card nat ${selNation === i ? "sel" : ""}" data-fx="${i}" style="cursor:pointer"><span class="dot" style="background:${n.color}"></span>
-      <div class="info"><b>${esc(n.name)}</b> ${status}<br><span class="muted">강함 ${"★".repeat(Math.min(10, Math.round(n.lvl + n.beaten * 0.7)))} · 영토 ${rc}칸</span></div>
+      <div class="info"><b>${esc(n.name)}</b> ${n.beaten > 0 && rc > 0 ? `<span class="tag g">✅ 이김</span>` : ""}${status}<br><span class="muted">강함 ${"★".repeat(Math.min(10, Math.round(n.lvl + n.beaten * 0.7)))} · 영토 ${rc}칸</span></div>
       ${n.alive && rc > 0 ? `<button data-ch="${i}">결투 신청</button>${Object.keys(S.nukes).length ? `<button data-nk="${i}" title="핵무기로 공격">☢️</button>` : ""}` : ""}</div>`;
   });
   el.innerHTML = h;
+  if ($("#nextStageBtn")) $("#nextStageBtn").onclick = stageClearModal;
   renderNews();
   el.querySelectorAll("[data-fx]").forEach((c) => (c.onclick = (e) => { if (e.target.tagName === "BUTTON") return; selNation = +c.dataset.fx; drawMap(); renderNations(); WorldMap.focusNation(selNation); }));
   el.querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => challengeAI(+b.dataset.ch)));
@@ -589,7 +623,6 @@ function finishBattle(res, c, ctx) {
       document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x.dataset.t === "map"));
       document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x.id === "tab-map"));
       refresh(); toast(`${n.name}이(가) 내 영토가 되었어요! 🎉`);
-      if (S.nations.every((x) => !x.alive)) setTimeout(() => modal(`<h2>🌍 세계 통일!</h2><div class="s" style="font-size:16px">${esc(S.name)}이(가) 세계의 모든 나라를 차지했어요! 계속 무기를 모으고, 사람들과 결투해 보세요.</div><div class="btns"><button class="main" onclick="closeModal()">좋아요</button></div>`), 400);
     };
   } else {
     S.losses++;
@@ -721,9 +754,11 @@ function enterHQ() { show("hq"); refresh(); addNews("🌍", `${S.name}의 세계
   $("#swatches").innerHTML = COLORS.map((c, k) => `<div class="sw ${k ? "" : "sel"}" data-c="${c}" style="background:${c}"></div>`).join("");
   document.querySelectorAll(".sw").forEach((s) => (s.onclick = () => { pickedColor = s.dataset.c; document.querySelectorAll(".sw").forEach((x) => x.classList.toggle("sel", x === s)); }));
   const saved = load();
-  if (saved && saved.v === 1 && Array.isArray(saved.owner) && saved.owner.length === MAP.regions.length) { $("#contGame").style.display = ""; $("#newGame").style.display = "none"; $("#contBtn").textContent = `이어서 하기 — ${saved.name}`; }
+  const okSave = saved && saved.v === 1 && Array.isArray(saved.owner) && saved.owner.length === MAP.regions.length;
+  if (!okSave && STAGE_NO !== 1) { localStorage.removeItem(SAVE_KEY); location.reload(); return; }
+  if (okSave) { $("#contGame").style.display = ""; $("#newGame").style.display = "none"; $("#contBtn").textContent = `이어서 하기 — ${saved.name} (${STAGE_NO}단계)`; }
   $("#contBtn").onclick = () => { S = load(); enterHQ(); };
-  $("#resetBtn").onclick = () => { if (confirm("지금 나라를 지우고 새로 만들까요?")) { localStorage.removeItem(SAVE_KEY); $("#contGame").style.display = "none"; $("#newGame").style.display = ""; } };
+  $("#resetBtn").onclick = () => { if (confirm("지금 나라를 지우고 새로 만들까요?")) { localStorage.removeItem(SAVE_KEY); if (STAGE_NO !== 1) { location.reload(); return; } $("#contGame").style.display = "none"; $("#newGame").style.display = ""; } };
   const start = () => {
     const name = $("#nameIn").value.trim();
     if (!name) { $("#nameIn").focus(); toast("나라 이름을 정해 주세요!"); return; }
@@ -734,10 +769,17 @@ function enterHQ() { show("hq"); refresh(); addNews("🌍", `${S.name}의 세계
   };
   $("#startBtn").onclick = start;
   $("#nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
+  let arrived = false;
+  try { arrived = sessionStorage.getItem("nw-next") === "1"; sessionStorage.removeItem("nw-next"); } catch (e) {}
+  if (arrived && okSave) {
+    S = saved; enterHQ();
+    modal(`<h2>${STAGE.icon} ${STAGE_NO}단계: ${STAGE.name}</h2><div class="s" style="font-size:16px;line-height:1.8">새로운 세계에 왔어요! 이곳의 나라들은 더 강해요.<br>나라 8개를 모두 이기면 ${STAGE_NO + 1}단계가 열려요.</div><div class="btns"><button class="main" id="mOk">시작!</button></div>`);
+    $("#mOk").onclick = () => { closeModal(); refresh(); };
+  }
   connect();
   setInterval(() => {
     if (!S) return;
-    sendNation();
+    sendNation(); checkStage();
     const now = Date.now();
     if (curTab === "map" && !inBattle && now % 10000 < 1000) renderNews();
     if (now - S.lastTax >= TAX_EVERY) {

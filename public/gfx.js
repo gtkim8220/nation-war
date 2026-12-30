@@ -56,13 +56,14 @@ const GFX = (() => {
     })());
   }
   // 풀밭 무늬
-  function grass() {
-    return cache.grass || (cache.grass = (() => {
+  function grass(tex) {
+    const [base, hue, sat, lig] = tex || ["#7c9c5a", 85, 30, 40], key = "grass" + base;
+    return cache[key] || (cache[key] = (() => {
       const t = canvasTex(256, 256, (g) => {
-        g.fillStyle = "#7c9c5a"; g.fillRect(0, 0, 256, 256);
+        g.fillStyle = base; g.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 9000; i++) {
-          const l = 40 + Math.random() * 30, s = 30 + Math.random() * 25;
-          g.fillStyle = `hsl(${85 + Math.random() * 25},${s}%,${l}%)`;
+          const l = lig + Math.random() * (lig > 60 ? 16 : 30), s = sat + Math.random() * 25;
+          g.fillStyle = `hsl(${hue + Math.random() * (hue === 85 ? 25 : 14)},${s}%,${l}%)`;
           g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1 + Math.random() * 3);
         }
         for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(120,95,60,${0.05 + Math.random() * 0.1})`; g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 20, 0, 7); g.fill(); }

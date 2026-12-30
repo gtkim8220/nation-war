@@ -41,9 +41,9 @@ const WorldMap = (() => {
     tipEl = document.createElement("div"); tipEl.className = "wtip"; el.appendChild(tipEl);
     miniCv = document.createElement("canvas"); miniCv.className = "wmini"; miniCv.width = 240; miniCv.height = 140; el.appendChild(miniCv);
     scene = new THREE.Scene();
-    const horizon = 0xa9cbe6;
+    const horizon = STAGE_NO === 1 ? 0xa9cbe6 : LOOK.horizon;
     scene.fog = new THREE.Fog(linC(horizon), 900, 2600);
-    scene.add(GFX.sky(3000, 0x3d7cc9, horizon, new THREE.Vector3(-0.5, 0.6, 0.3)));
+    scene.add(GFX.sky(3000, LOOK.sky, horizon, new THREE.Vector3(-0.5, 0.6, 0.3)));
     cam = new THREE.PerspectiveCamera(45, 1, 1, 6000);
     scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x4a5a3a, 0.75));
     sun = new THREE.DirectionalLight(0xfff2dd, 1.0); sun.position.set(-350, 600, 250);
@@ -140,7 +140,7 @@ const WorldMap = (() => {
     const trunkG = new THREE.CylinderGeometry(0.25, 0.35, 1.6, 5), leafG = new THREE.ConeGeometry(1.4, 3.6, 7);
     const T = 2600, trunks = new THREE.InstancedMesh(trunkG, M.wood, T), leaves = new THREE.InstancedMesh(leafG, new THREE.MeshLambertMaterial({ color: 0xffffff }), T);
     leaves.castShadow = true; k = 0;
-    const lc = [0x2f6b34, 0x3c7d3a, 0x285a2e, 0x4a8a3f, 0x5e7f33].map(GFX.lin);
+    const lc = LOOK.leaves.map((c) => GFX.lin(c));
     for (let t = 0; t < 20000 && k < T; t++) {
       const px = Math.random() * W, py = Math.random() * H, f = MAP.field(px, py);
       if (f < 0.06) continue;

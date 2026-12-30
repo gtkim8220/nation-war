@@ -480,11 +480,11 @@ const Battle = (() => {
   // ───────────── 전장 만들기 ─────────────
   function buildWorld() {
     const sc = B.scene;
-    const horizon = 0xbcd6ea;
+    const horizon = LOOK.horizon;
     sc.fog = new THREE.Fog(GFX.lin(horizon), 260, 1300);
-    sc.add(GFX.sky(2400, 0x3f7fd0, horizon, new THREE.Vector3(-0.4, 0.55, 0.35)));
-    sc.add(new THREE.HemisphereLight(0xe6f0ff, 0x4b5a3a, 0.7));
-    const sun = new THREE.DirectionalLight(0xfff1dc, 1.05);
+    sc.add(GFX.sky(2400, LOOK.sky, horizon, new THREE.Vector3(-0.4, 0.55, 0.35)));
+    sc.add(new THREE.HemisphereLight(LOOK.amb, 0x4b5a3a, LOOK.ambI));
+    const sun = new THREE.DirectionalLight(LOOK.sun, LOOK.sunI);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 600 });
     sun.shadow.bias = -0.0006; sc.add(sun); sc.add(sun.target); B.sun = sun;
@@ -492,7 +492,7 @@ const Battle = (() => {
     const GWID = SEA + 80 - (MINX - 420), gx0 = MINX - 420;
     const geo = new THREE.PlaneGeometry(GWID, 1500, 200, 170); geo.rotateX(-HALF);
     const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
-    const cG = [GFX.lin(0x8db36a), GFX.lin(0x7aa257), GFX.lin(0x9bb870)], cD = GFX.lin(0xa58a62), cS = GFX.lin(0xe0cf9c), cR = GFX.lin(0x8d877a), cc = new THREE.Color();
+    const cG = LOOK.ground.map((c) => GFX.lin(c)), cD = GFX.lin(LOOK.road), cS = GFX.lin(0xe0cf9c), cR = GFX.lin(0x8d877a), cc = new THREE.Color();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i) + gx0 + GWID / 2, z = pos.getZ(i);
       pos.setX(i, x);
@@ -505,7 +505,7 @@ const Battle = (() => {
       cols[i * 3] = cc.r; cols[i * 3 + 1] = cc.g; cols[i * 3 + 2] = cc.b;
     }
     geo.setAttribute("color", new THREE.BufferAttribute(cols, 3)); geo.computeVertexNormals();
-    const gt = GFX.grass().clone(); gt.needsUpdate = true; gt.repeat.set(90, 100);
+    const gt = GFX.grass(LOOK.tex).clone(); gt.needsUpdate = true; gt.repeat.set(90, 100);
     const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: gt }));
     ground.receiveShadow = true; sc.add(ground);
     const wn = GFX.waterNormal().clone(); wn.needsUpdate = true; wn.repeat.set(70, 70);
@@ -534,7 +534,7 @@ const Battle = (() => {
     // 나무
     const T = 260, trunks = new THREE.InstancedMesh(GEO.cylLo, M.wood, T), leaves = new THREE.InstancedMesh(GEO.cone, new THREE.MeshLambertMaterial({ color: 0xffffff }), T * 2);
     leaves.castShadow = true; trunks.castShadow = true;
-    const lc = [0x2f6b34, 0x3c7d3a, 0x285a2e, 0x4a8a3f, 0x5e7f33].map(GFX.lin);
+    const lc = LOOK.leaves.map((c) => GFX.lin(c));
     k = 0; let lk = 0;
     for (let i = 0; i < 2000 && k < T; i++) {
       const x = rand(MINX - 60, LANDX - 6), z = rand(MINZ - 40, MAXZ + 40);
@@ -575,7 +575,7 @@ const Battle = (() => {
     const g = B.mapImg.getContext("2d"), sx = 440 / (MAXX - MINX), sz = 230 / (MAXZ - MINZ);
     for (let y = 0; y < 230; y += 2) for (let x = 0; x < 440; x += 2) {
       const wx = MINX + x / sx, wz = MINZ + y / sz, h = groundH(wx, wz);
-      g.fillStyle = h < 0 ? "#1d5f95" : wx > SEA - 34 ? "#cdb98a" : Math.abs(wz) < 7 && wx > HQX0 && wx < HQX1 ? "#8d7a5a" : h > 8 ? "#7c8a6a" : "#5e8a46";
+      g.fillStyle = h < 0 ? "#1d5f95" : wx > SEA - 34 ? "#cdb98a" : Math.abs(wz) < 7 && wx > HQX0 && wx < HQX1 ? "#8d7a5a" : h > 8 ? "#7c8a6a" : LOOK.mapLand;
       g.fillRect(x, y, 2, 2);
     }
     g.fillStyle = "#c9c2b3";
