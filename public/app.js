@@ -15,6 +15,17 @@ let pickedColor = COLORS[0];
 // ───────────────────────── 저장 ─────────────────────────
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} netDirty = true; }
 function load() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+// 나라 이름이 대한민국이면 시오의 축복 (나라마다 한 번만)
+const BLESS_NAME = "대한민국", BLESS_MONEY = 5000000 * 10000; // 5,000,000만 원
+function bless() {
+  if (S.blessed || S.name.normalize("NFC").replace(/\s/g, "") !== BLESS_NAME) return false;
+  S.blessed = true; S.money += BLESS_MONEY; save(); return true;
+}
+function blessModal() {
+  SFX.play("win"); addNews("✨", `${S.name}이(가) 시오의 축복을 받았어요!`); refresh();
+  modal(`<h2>✨ 시오의 축복 ✨</h2><div class="s" style="font-size:16px;line-height:1.8">${esc(S.name)}에 시오의 축복이 내렸어요!<br><b class="money" style="font-size:22px">+5,000,000만 원</b><br>(${won(BLESS_MONEY)})</div><div class="btns"><button class="main" id="mBless">고마워요!</button></div>`);
+  $("#mBless").onclick = () => { closeModal(); refresh(); };
+}
 function newState(name, color) {
   return {
     v: 1, stage: STAGE_NO, name, color, money: START_MONEY, soldiers: 20, wins: 0, losses: 0,
@@ -305,6 +316,7 @@ function armyText(a) {
 // ───────────────────────── 화면 그리기 ─────────────────────────
 function renderBar() {
   $("#bar").innerHTML = `<span class="nm"><span class="flag" style="background:${S.color}"></span>${esc(S.name)}</span>
+    ${S.blessed ? `<span class="tag" style="background:#5a4512;color:#ffe08a">✨ 시오의 축복</span>` : ""}
     ${S.vassalOf ? `<span class="tag">${esc(S.vassalOf)}의 속국</span>` : ""}
     <span class="st">돈 <b class="money">${won(S.money)}</b></span>
     <span class="st">병사 <b>${S.soldiers}</b>명</span>
@@ -757,15 +769,17 @@ function enterHQ() { show("hq"); refresh(); addNews("🌍", `${S.name}의 세계
   const okSave = saved && saved.v === 1 && Array.isArray(saved.owner) && saved.owner.length === MAP.regions.length;
   if (!okSave && STAGE_NO !== 1) { localStorage.removeItem(SAVE_KEY); location.reload(); return; }
   if (okSave) { $("#contGame").style.display = ""; $("#newGame").style.display = "none"; $("#contBtn").textContent = `이어서 하기 — ${saved.name} (${STAGE_NO}단계)`; }
-  $("#contBtn").onclick = () => { S = load(); enterHQ(); };
+  $("#contBtn").onclick = () => { S = load(); enterHQ(); if (bless()) blessModal(); };
   $("#resetBtn").onclick = () => { if (confirm("지금 나라를 지우고 새로 만들까요?")) { localStorage.removeItem(SAVE_KEY); if (STAGE_NO !== 1) { location.reload(); return; } $("#contGame").style.display = "none"; $("#newGame").style.display = ""; } };
   const start = () => {
     const name = $("#nameIn").value.trim();
     if (!name) { $("#nameIn").focus(); toast("나라 이름을 정해 주세요!"); return; }
-    S = newState(name.slice(0, 14), pickedColor); save(); enterHQ();
+    S = newState(name.slice(0, 14), pickedColor); save();
+    const blessed = bless(); enterHQ();
     modal(`<h2>👑 ${esc(S.name)} 건국!</h2><div class="s" style="font-size:15px;line-height:1.8">시작 돈 <b class="money">10,000원</b>, 병사 20명, 글록 17과 AK-47을 받았어요.<br>
       • 무기고에서 총과 부착품을 사세요.<br>• 탱크·전투기·군함·핵무기도 돈으로 사야 해요.<br>• 다른 나라에 결투를 걸거나, 걸어오는 결투를 받아 보세요.<br>• 이기면 <b class="money">15,000원</b>! 그 나라를 그대로 두거나 내 영토로 만들 수 있어요.</div>
-      <div class="btns"><button class="main" onclick="closeModal()">시작!</button></div>`);
+      <div class="btns"><button class="main" id="mStart">시작!</button></div>`);
+    $("#mStart").onclick = () => { closeModal(); if (blessed) blessModal(); };
   };
   $("#startBtn").onclick = start;
   $("#nameIn").addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
