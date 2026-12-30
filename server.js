@@ -17,10 +17,12 @@ const BATTLE_TIMEOUT = 10 * 60 * 1000; // 10분 안에 결과가 안 오면 온 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon" };
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
+  let url;
+  try { url = new URL(req.url, "http://x"); } catch { res.writeHead(400); return res.end(); }
   if (url.pathname === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }); return res.end("ok"); }
   let file;
   try { file = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname))); } catch { res.writeHead(400); return res.end(); }
+  if (file.includes("\0")) { res.writeHead(400); return res.end(); } // 널 문자(%00)가 든 주소는 파일을 읽을 때 예외가 나 서버가 꺼져요
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   if (url.pathname.endsWith("/")) file = path.join(file, "index.html");
   fs.readFile(file, (err, buf) => {
@@ -81,6 +83,7 @@ function decide(bid) {
 
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_MSG });
 wss.on("connection", (ws) => {
+  ws.on("error", () => {}); // 가득 차서 거절한 접속의 오류도 받아야 서버가 꺼지지 않아요
   if (peers.size >= MAX_PLAYERS) { ws.send(JSON.stringify({ t: "full" })); return ws.close(); }
   const id = crypto.randomBytes(6).toString("hex");
   const me = { ws, alive: true, nation: null };
@@ -138,7 +141,6 @@ wss.on("connection", (ws) => {
     }
     sendList();
   });
-  ws.on("error", () => {});
 });
 
 setInterval(() => {
